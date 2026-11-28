@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { articleService } from '@/services';
+import { articleService, seoService } from '@/services';
 import { ArticleSummary } from '@/types';
 import { Calendar, ChevronRight, Search, PawPrint } from 'lucide-react';
 import PageHero from '@/components/shared/PageHero';
@@ -12,28 +12,14 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const p = await params;
   const locale = resolveLocale(p.locale);
   const isEn = locale === 'en';
-  return {
+  return seoService.buildStaticPageMetadata('cam-nang-chan-nuoi', locale, {
     title: isEn ? 'Farming Handbook - Knowledge & Techniques - binovet' : 'Cẩm Nang Chăn Nuôi - Kiến Thức & Kỹ Thuật - binovet',
     description: isEn
       ? 'Sharing effective farming knowledge, techniques and experience from leading experts. Detailed guides for livestock and poultry.'
       : 'Chia sẻ kiến thức, kỹ thuật và kinh nghiệm chăn nuôi hiệu quả từ các chuyên gia hàng đầu. Hướng dẫn chi tiết cho gia súc, gia cầm.',
     keywords: ['cẩm nang chăn nuôi', 'kỹ thuật chăn nuôi', 'kiến thức gia súc', 'gia cầm', 'binovet', 'hướng dẫn nuôi cấp'],
-    robots: 'index, follow',
-    openGraph: {
-      title: isEn ? 'Farming Handbook - binovet' : 'Cẩm Nang Chăn Nuôi - binovet',
-      description: isEn
-        ? 'Sharing effective farming knowledge, techniques and experience from leading experts.'
-        : 'Chia sẻ kiến thức, kỹ thuật và kinh nghiệm chăn nuôi hiệu quả từ các chuyên gia hàng đầu.',
-      url: `https://binovet.com.vn${localePath(locale, '/cam-nang-chan-nuoi')}`,
-      images: [
-        {
-          url: '/images/about.svg',
-          width: 1200,
-          height: 630,
-        },
-      ],
-    },
-  };
+    path: '/cam-nang-chan-nuoi',
+  });
 }
 
 export default async function HandbookPage({ params }: { params: Promise<{ locale: string }> }) {

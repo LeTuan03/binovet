@@ -17,6 +17,8 @@ export interface Product {
   descriptionEn?: string | null;
   specifications: any; // Prisma returns JsonValue, frontend expects array
   specificationsEn?: any; // English override; falls back to `specifications` when empty
+  seoData?: any;
+  seoScore?: number;
 }
 
 export interface Category {
@@ -24,6 +26,8 @@ export interface Category {
   name: string;
   nameEn?: string | null;
   slug: string;
+  seoData?: any;
+  seoScore?: number;
 }
 
 export interface Article {
@@ -40,6 +44,8 @@ export interface Article {
   contentEn?: string | null;
   featured?: boolean | null;
   isDraft?: boolean | null;
+  seoData?: any;
+  seoScore?: number;
 }
 
 export type ArticleSummary = Omit<Article, 'content' | 'contentEn'>;

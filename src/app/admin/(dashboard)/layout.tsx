@@ -19,19 +19,35 @@ import {
   HomeOutlined,
   MailOutlined,
   FolderOpenOutlined,
+  LineChartOutlined,
+  GlobalOutlined,
+  FileSearchOutlined,
+  RobotOutlined,
+  ApiOutlined,
+  CodeOutlined,
+  TeamOutlined,
+  ScheduleOutlined,
 } from '@ant-design/icons';
-import { Button, Layout, Menu, theme, ConfigProvider, Avatar, Dropdown, App } from 'antd';
+import { Button, Layout, Menu, ConfigProvider, Avatar, Dropdown, App, Tag, Result } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import 'dayjs/locale/vi';
 import dayjs from 'dayjs';
 import { usePathname, useRouter } from 'next/navigation';
 import { AdminLoadingProvider } from '@/lib/AdminLoadingContext';
+import { AdminRole } from '@/types/seo';
 
 dayjs.locale('vi');
 
 const { Header, Sider, Content } = Layout;
 
-// ─── Sidebar section divider label ───────────────────────────────────────────
+interface CurrentAdminUser {
+  id: string;
+  username: string;
+  email: string;
+  name: string;
+  role: AdminRole;
+}
+
 function SectionLabel({ label, collapsed }: { label: string; collapsed: boolean }) {
   if (collapsed) {
     return (
@@ -57,62 +73,127 @@ function SectionLabel({ label, collapsed }: { label: string; collapsed: boolean 
   );
 }
 
+const SEO_ALLOWED_PREFIXES = ['/admin/seo'];
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
+  const [currentUser, setCurrentUser] = useState<CurrentAdminUser | null>(null);
   const pathname = usePathname();
   const router = useRouter();
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (!token || token !== process.env.NEXT_PUBLIC_ACCESS_TOKEN_SECRET) {
-      localStorage.removeItem('admin_token');
-      router.push('/admin/login');
-    } else {
-      setIsAuthChecking(false);
-    }
-  }, [router]);
+    let active = true;
+    const checkAuth = async () => {
+      try {
+        const sessionToken = localStorage.getItem('admin_session');
+        const res = await fetch('/api/admin/auth/me', {
+          credentials: 'same-origin',
+          headers: sessionToken ? { 'x-admin-session': sessionToken } : {},
+        });
 
-  // ─── Menu sections ──────────────────────────────────────────────────────────
+        if (res.ok) {
+          const data = await res.json();
+          if (active && data?.user) {
+            setCurrentUser(data.user);
+            localStorage.setItem('admin_user', JSON.stringify(data.user));
+            if (data.user.role === 'SEO' && pathname === '/admin') {
+              router.replace('/admin/seo');
+            }
+            setIsAuthChecking(false);
+            return;
+          }
+        }
+
+        const token = localStorage.getItem('admin_token');
+        if (token && token === process.env.NEXT_PUBLIC_ACCESS_TOKEN_SECRET) {
+          const fallbackUser: CurrentAdminUser = {
+            id: 'legacy-admin',
+            username: 'admin',
+            email: 'admin@binovet.com.vn',
+            name: 'Admin',
+            role: 'SuperAdmin',
+          };
+          if (active) {
+            setCurrentUser(fallbackUser);
+            setIsAuthChecking(false);
+          }
+          return;
+        }
+
+        localStorage.removeItem('admin_token');
+        localStorage.removeItem('admin_session');
+        localStorage.removeItem('admin_user');
+        router.push('/admin/login');
+      } catch {
+        router.push('/admin/login');
+      }
+    };
+
+    checkAuth();
+    return () => {
+      active = false;
+    };
+  }, [router, pathname]);
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/admin/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch {
+      // ignore
+    }
+    localStorage.removeItem('admin_token');
+    localStorage.removeItem('admin_session');
+    localStorage.removeItem('admin_user');
+    router.push('/admin/login');
+  };
+
+  const role: AdminRole = currentUser?.role || 'SuperAdmin';
+  const isSeoAccount = role === 'SEO';
+  const isSuperAdmin = role === 'SuperAdmin';
+
   const dashboardItems: any[] = [
-    {
-      key: '/admin',
-      icon: <DashboardOutlined />,
-      label: 'Tổng quan',
-    },
+    { key: '/admin', icon: <DashboardOutlined />, label: 'Tổng quan' },
   ];
 
   const contentItems: any[] = [
-    { key: '/admin/products',   icon: <ShoppingOutlined />,   label: 'Sản phẩm' },
-    { key: '/admin/categories', icon: <AppstoreOutlined />,   label: 'Danh mục' },
-    { key: '/admin/handbooks',  icon: <BookOutlined />,       label: 'Cẩm nang chăn nuôi' },
-    { key: '/admin/news',       icon: <NotificationOutlined />, label: 'Tin tức' },
+    { key: '/admin/products', icon: <ShoppingOutlined />, label: 'Sản phẩm' },
+    { key: '/admin/categories', icon: <AppstoreOutlined />, label: 'Danh mục' },
+    { key: '/admin/handbooks', icon: <BookOutlined />, label: 'Cẩm nang chăn nuôi' },
+    { key: '/admin/news', icon: <NotificationOutlined />, label: 'Tin tức' },
   ];
 
   const interactionItems: any[] = [
-    { key: '/admin/contact-requests', icon: <MailOutlined />, label: "Yêu cầu liên hệ" },
+    { key: '/admin/contact-requests', icon: <MailOutlined />, label: 'Yêu cầu liên hệ' },
+  ];
+
+  const seoItems: any[] = [
+    { key: '/admin/seo', icon: <LineChartOutlined />, label: 'Tổng quan SEO' },
+    { key: '/admin/seo/pages', icon: <GlobalOutlined />, label: 'SEO Website & Danh mục' },
+    { key: '/admin/seo/articles', icon: <FileSearchOutlined />, label: 'Bài viết chuẩn SEO' },
+    { key: '/admin/seo/auto-articles', icon: <ScheduleOutlined />, label: 'Tự động & Lên lịch bài' },
+    { key: '/admin/seo/ai-assistant', icon: <RobotOutlined />, label: 'AI SEO Studio' },
+    { key: '/admin/seo/technical', icon: <CodeOutlined />, label: 'Sitemap, Robots & Schema' },
+    { key: '/admin/seo/settings', icon: <ApiOutlined />, label: 'Cấu hình AI (Groq/OR)' },
   ];
 
   const systemItems: any[] = [
-    { key: '/admin/banners',       icon: <PictureOutlined />,    label: 'Banner / Slider' },
+    { key: '/admin/banners', icon: <PictureOutlined />, label: 'Banner / Slider' },
     { key: '/admin/media-gallery', icon: <VideoCameraOutlined />, label: 'Video & Hình ảnh' },
-    { key: '/admin/catalogue',     icon: <FolderOpenOutlined />, label: 'Catalogue & Tài liệu' },
-    { key: '/admin/menus',         icon: <MenuOutlined />,        label: 'Quản lý Menu' },
-    { key: '/admin/settings',      icon: <SettingOutlined />,     label: 'Thông tin chung' },
-    { key: '/admin/about',         icon: <InfoCircleOutlined />,  label: 'Trang Giới thiệu' },
+    { key: '/admin/catalogue', icon: <FolderOpenOutlined />, label: 'Catalogue & Tài liệu' },
+    { key: '/admin/menus', icon: <MenuOutlined />, label: 'Quản lý Menu' },
+    { key: '/admin/settings', icon: <SettingOutlined />, label: 'Thông tin chung' },
+    { key: '/admin/about', icon: <InfoCircleOutlined />, label: 'Trang Giới thiệu' },
+    ...(isSuperAdmin ? [{ key: '/admin/users', icon: <TeamOutlined />, label: 'Tài khoản & Phân quyền' }] : []),
   ];
 
   const userMenuItems = [
-    // { key: 'profile',  label: 'Hồ sơ cá nhân',     icon: <UserOutlined /> },
-    // { key: 'settings', label: 'Cài đặt tài khoản',  icon: <SettingOutlined /> },
-    // { type: 'divider', key: 'div2' },
-    { key: 'logout',   label: 'Đăng xuất',          icon: <LogoutOutlined />, danger: true },
+    { key: 'logout', label: 'Đăng xuất', icon: <LogoutOutlined />, danger: true },
   ];
 
   const handleMenuClick = (e: { key: string }) => {
     if (e.key === 'logout') {
-      localStorage.removeItem('admin_token');
-      router.push('/admin/login');
+      handleLogout();
     } else {
       router.push(e.key);
     }
@@ -125,6 +206,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </div>
     );
   }
+
+  const seoRouteAllowed = SEO_ALLOWED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+  const usersRouteBlocked = pathname.startsWith('/admin/users') && !isSuperAdmin;
+  const isAccessDenied = (isSeoAccount && !seoRouteAllowed) || usersRouteBlocked;
+
+  const roleBadgeColor = role === 'SuperAdmin' ? 'blue' : role === 'SEO' ? 'orange' : 'green';
+  const roleDisplayName =
+    role === 'SuperAdmin'
+      ? 'Quản trị viên (SuperAdmin)'
+      : role === 'SEO'
+      ? 'Chuyên viên SEO'
+      : 'Biên tập viên (Editor)';
 
   return (
     <ConfigProvider
@@ -237,13 +332,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <AdminLoadingProvider>
         <App>
           <Layout hasSider className="h-screen">
-            {/* ─── SIDEBAR ─────────────────────────────────────────────────────── */}
             <Sider
               trigger={null}
               collapsible
               collapsed={collapsed}
               theme="light"
-              width={248}
+              width={256}
               collapsedWidth={68}
               style={{
                 overflow: 'hidden',
@@ -259,7 +353,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 flexDirection: 'column',
               }}
             >
-              {/* Logo */}
               <div
                 style={{
                   height: 64,
@@ -273,7 +366,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   overflow: 'hidden',
                 }}
               >
-                {/* Icon mark */}
                 <div
                   style={{
                     position: 'relative',
@@ -301,7 +393,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   />
                 </div>
 
-                {/* Brand name — hide when collapsed */}
                 {!collapsed && (
                   <div style={{ overflow: 'hidden' }}>
                     <div
@@ -326,13 +417,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      Admin Panel
+                      {isSeoAccount ? 'SEO & AI Studio' : 'Admin Panel'}
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* Menu content — scrollable middle section */}
               <div className="admin-sider-scroll" style={{ padding: '8px 0 16px', flex: 1, overflow: 'auto', height: 'calc(100vh - 180px)' }}>
                 <ConfigProvider
                   theme={{
@@ -346,63 +436,85 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         itemSelectedColor: '#ffffff',
                         itemSelectedBg: 'rgba(255,255,255,0.14)',
                         itemActiveBg: 'rgba(255,255,255,0.10)',
-                        itemHeight: 44,
+                        itemHeight: 42,
                         itemMarginInline: 10,
                         itemBorderRadius: 10,
                         itemPaddingInline: 14,
-                        iconSize: 17,
-                        fontSize: 14,
+                        iconSize: 16,
+                        fontSize: 13.5,
                       },
                     },
                   }}
                 >
-                  <SectionLabel label="Dashboard" collapsed={collapsed} />
-                  <Menu
-                    mode="inline"
-                    className="admin-sider-menu"
-                    selectedKeys={[pathname]}
-                    items={dashboardItems}
-                    onClick={handleMenuClick}
-                    inlineIndent={12}
-                    style={{ border: 'none', background: 'transparent' }}
-                  />
+                  {!isSeoAccount && (
+                    <>
+                      <SectionLabel label="Dashboard" collapsed={collapsed} />
+                      <Menu
+                        mode="inline"
+                        className="admin-sider-menu"
+                        selectedKeys={[pathname]}
+                        items={dashboardItems}
+                        onClick={handleMenuClick}
+                        inlineIndent={12}
+                        style={{ border: 'none', background: 'transparent' }}
+                      />
 
-                  <SectionLabel label="Nội dung" collapsed={collapsed} />
-                  <Menu
-                    mode="inline"
-                    className="admin-sider-menu"
-                    selectedKeys={[pathname]}
-                    items={contentItems}
-                    onClick={handleMenuClick}
-                    inlineIndent={12}
-                    style={{ border: 'none', background: 'transparent' }}
-                  />
+                      <SectionLabel label="Nội dung" collapsed={collapsed} />
+                      <Menu
+                        mode="inline"
+                        className="admin-sider-menu"
+                        selectedKeys={[pathname]}
+                        items={contentItems}
+                        onClick={handleMenuClick}
+                        inlineIndent={12}
+                        style={{ border: 'none', background: 'transparent' }}
+                      />
 
-                  <SectionLabel label="Tương tác" collapsed={collapsed} />
-                  <Menu
-                    mode="inline"
-                    className="admin-sider-menu"
-                    selectedKeys={[pathname]}
-                    items={interactionItems}
-                    onClick={handleMenuClick}
-                    inlineIndent={12}
-                    style={{ border: 'none', background: 'transparent' }}
-                  />
+                      <SectionLabel label="Tương tác" collapsed={collapsed} />
+                      <Menu
+                        mode="inline"
+                        className="admin-sider-menu"
+                        selectedKeys={[pathname]}
+                        items={interactionItems}
+                        onClick={handleMenuClick}
+                        inlineIndent={12}
+                        style={{ border: 'none', background: 'transparent' }}
+                      />
+                    </>
+                  )}
 
-                  <SectionLabel label="Hệ thống" collapsed={collapsed} />
-                  <Menu
-                    mode="inline"
-                    className="admin-sider-menu"
-                    selectedKeys={[pathname]}
-                    items={systemItems}
-                    onClick={handleMenuClick}
-                    inlineIndent={12}
-                    style={{ border: 'none', background: 'transparent' }}
-                  />
+                  {(isSeoAccount || isSuperAdmin) && (
+                    <>
+                      <SectionLabel label="Phân hệ SEO & AI" collapsed={collapsed} />
+                      <Menu
+                        mode="inline"
+                        className="admin-sider-menu"
+                        selectedKeys={[pathname]}
+                        items={seoItems}
+                        onClick={handleMenuClick}
+                        inlineIndent={12}
+                        style={{ border: 'none', background: 'transparent' }}
+                      />
+                    </>
+                  )}
+
+                  {!isSeoAccount && (
+                    <>
+                      <SectionLabel label="Hệ thống" collapsed={collapsed} />
+                      <Menu
+                        mode="inline"
+                        className="admin-sider-menu"
+                        selectedKeys={[pathname]}
+                        items={systemItems}
+                        onClick={handleMenuClick}
+                        inlineIndent={12}
+                        style={{ border: 'none', background: 'transparent' }}
+                      />
+                    </>
+                  )}
                 </ConfigProvider>
               </div>
 
-              {/* ─── SIDEBAR FOOTER ACTIONS ───────────────────────────────────── */}
               <div
                 style={{
                   borderTop: '1px solid rgba(255,255,255,0.1)',
@@ -412,7 +524,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   gap: 8,
                 }}
               >
-                {/* Về trang chủ */}
                 <button
                   type="button"
                   onClick={() => window.open('/', '_blank')}
@@ -434,26 +545,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     cursor: 'pointer',
                     transition: 'background 0.15s, color 0.15s, border-color 0.15s',
                   }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = 'rgba(255,255,255,0.12)';
-                    e.currentTarget.style.color = '#ffffff';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'rgba(255,255,255,0.04)';
-                    e.currentTarget.style.color = 'rgba(255,255,255,0.82)';
-                  }}
                 >
                   <HomeOutlined style={{ fontSize: 16 }} />
                   {!collapsed && <span>Về trang chủ</span>}
                 </button>
 
-                {/* Đăng xuất */}
                 <button
                   type="button"
-                  onClick={() => {
-                    localStorage.removeItem('admin_token');
-                    router.push('/admin/login');
-                  }}
+                  onClick={handleLogout}
                   title="Đăng xuất"
                   style={{
                     display: 'flex',
@@ -473,12 +572,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
                     transition: 'background 0.15s, color 0.15s',
                   }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = '#fdeee7';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = '#ffffff';
-                  }}
                 >
                   <LogoutOutlined style={{ fontSize: 16 }} />
                   {!collapsed && <span>Đăng xuất</span>}
@@ -486,9 +579,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               </div>
             </Sider>
 
-            {/* ─── MAIN AREA ────────────────────────────────────────────────────── */}
             <Layout style={{ background: '#f6f4ef' }}>
-              {/* Header */}
               <Header
                 style={{
                   padding: '0 24px',
@@ -504,24 +595,33 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   overflow: 'hidden',
                 }}
               >
-                <Button
-                  type="text"
-                  icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-                  onClick={() => setCollapsed(!collapsed)}
-                  style={{
-                    width: 38,
-                    height: 38,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: 10,
-                    color: '#5a6b7a',
-                    fontSize: 16,
-                  }}
-                />
+                <div className="flex items-center gap-3">
+                  <Button
+                    type="text"
+                    icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+                    onClick={() => setCollapsed(!collapsed)}
+                    style={{
+                      width: 38,
+                      height: 38,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: 10,
+                      color: '#5a6b7a',
+                      fontSize: 16,
+                    }}
+                  />
+                  {isSeoAccount && (
+                    <Tag color="orange" className="m-0 font-semibold">
+                      Phân hệ chuyên biệt SEO &amp; Gemini AI
+                    </Tag>
+                  )}
+                </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                  {/* User menu */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+                  <Tag color={roleBadgeColor} className="m-0 font-semibold hidden sm:inline-flex">
+                    {role}
+                  </Tag>
                   <Dropdown
                     menu={{ items: userMenuItems as any, onClick: handleMenuClick }}
                     placement="bottomRight"
@@ -538,23 +638,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         transition: 'background 0.15s',
                         border: '1px solid transparent',
                       }}
-                      onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
-                      onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                     >
                       <Avatar
                         size={32}
                         style={{
-                          backgroundColor: '#0a4d8c',
+                          backgroundColor: isSeoAccount ? '#d9531f' : '#0a4d8c',
                           boxShadow: '0 2px 8px rgba(10,77,140,0.22)',
                         }}
                         icon={<UserOutlined />}
                       />
                       <div className="hidden lg:block" style={{ lineHeight: 'normal' }}>
                         <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0c2236', lineHeight: 1.2 }}>
-                          Admin
+                          {currentUser?.name || 'Admin'}
                         </div>
                         <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 500 }}>
-                          Quản trị viên
+                          {roleDisplayName}
                         </div>
                       </div>
                     </div>
@@ -562,18 +660,32 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 </div>
               </Header>
 
-              {/* Page content */}
               <Content
                 style={{
                   padding: 24,
-                  paddingBottom: 0,
+                  paddingBottom: 24,
                   minHeight: 280,
                   background: '#f6f4ef',
                   flex: 'auto',
                 }}
               >
                 <div style={{ maxWidth: 1600, margin: '0 auto' }}>
-                  {children}
+                  {isAccessDenied ? (
+                    <div className="bg-white rounded-2xl p-10 border border-[#eef1f5]">
+                      <Result
+                        status="403"
+                        title="Không có quyền truy cập mục này"
+                        subTitle="Tài khoản chuyên biệt SEO chỉ được phép truy cập và quản lý các chức năng trong Phân hệ SEO & AI."
+                        extra={
+                          <Button type="primary" onClick={() => router.push('/admin/seo')}>
+                            Về Phân hệ SEO
+                          </Button>
+                        }
+                      />
+                    </div>
+                  ) : (
+                    children
+                  )}
                 </div>
               </Content>
             </Layout>

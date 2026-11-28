@@ -1,8 +1,9 @@
 import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { productService, categoryService } from '@/services';
+import { productService, categoryService, seoService } from '@/services';
 import { ProductSummary } from '@/types';
+import { EntitySeoData } from '@/types/seo';
 import { ChevronRight, ArrowLeft, ArrowRight, ShieldCheck, FileText } from 'lucide-react';
 import { Metadata } from 'next';
 
@@ -25,37 +26,28 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     };
   }
 
-  const canonicalUrl = 'https://binovet.com.vn' + localePath(locale, `/san-pham/${product.slug}`);
+  let settings;
+  try {
+    settings = await seoService.getSettingsDTO();
+  } catch {
+    settings = null;
+  }
 
-  return {
-    title: locale === 'en' ? `${product.name} - binovet Veterinary Medicine` : `${product.name} - Dược Thú Y binovet`,
-    description: locale === 'en' ? `Details for ${product.name} from binovet - USA technology` : `Chi tiết sản phẩm ${product.name} từ binovet - Công nghệ USA`,
-    keywords: ['dược thú y', 'binovet', product.name, 'chăn nuôi', 'sản phẩm'],
-    robots: 'index, follow',
-    openGraph: {
-      type: "website",
-      title: `${product.name} - binovet`,
-      description: locale === 'en' ? `Details for ${product.name}` : `Chi tiết sản phẩm ${product.name}`,
-      url: canonicalUrl,
-      images: [
-        {
-          url: product.image || '/images/default-product.svg',
-          width: 1200,
-          height: 630,
-          alt: product.name,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `${product.name} - binovet`,
-      description: locale === 'en' ? 'High-quality veterinary pharmaceuticals' : 'Sản phẩm dược thú y chất lượng cao',
-      images: [product.image || '/images/default-product.svg'],
-    },
-    alternates: {
-      canonical: canonicalUrl,
-    },
-  };
+  const seo = ((product as any).seoData as EntitySeoData) || {};
+  return seoService.buildEntityMetadata({
+    locale,
+    seoData: seo,
+    siteUrl: settings?.siteUrl,
+    siteName: settings?.siteName,
+    defaultOgImage: settings?.defaultOgImage,
+    path: `/san-pham/${product.slug}`,
+    fallbackTitle: locale === 'en' ? `${product.name} - binovet Veterinary Medicine` : `${product.name} - Dược Thú Y binovet`,
+    fallbackDescription:
+      (product.description && product.description.slice(0, 160)) ||
+      (locale === 'en' ? `Details for ${product.name} from binovet - USA technology` : `Chi tiết sản phẩm ${product.name} từ binovet - Công nghệ USA`),
+    fallbackKeywords: ['dược thú y', 'binovet', product.name, 'chăn nuôi', 'sản phẩm'],
+    fallbackImage: product.image || '/images/default-product.svg',
+  });
 }
 
 export default async function ProductDetailPage({ params }: Readonly<{ params: Promise<{ locale: string; slug: string }> }>) {
@@ -154,7 +146,7 @@ export default async function ProductDetailPage({ params }: Readonly<{ params: P
             {/* faint brass corner accents */}
             <span className="pointer-events-none absolute top-4 left-4 w-7 h-7 border-t border-l border-brass/50 rounded-tl-lg" />
             <span className="pointer-events-none absolute bottom-4 right-4 w-7 h-7 border-b border-r border-brass/50 rounded-br-lg" />
-            <ProductGallery mainImage={product.image || '/images/default-product.svg'} images={product.images ?? []} alt={product.name} />
+            <ProductGallery mainImage={product.image || '/images/default-product.svg'} images={product.images ?? []} alt={((product as any).seoData as EntitySeoData)?.thumbnailAlt || product.name} />
           </div>
 
           {/* Short description + order CTA */}

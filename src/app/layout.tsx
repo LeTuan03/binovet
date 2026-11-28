@@ -4,13 +4,11 @@ import { Be_Vietnam_Pro } from 'next/font/google';
 import { AntdRegistry } from '@ant-design/nextjs-registry';
 import ContentProtection from "@/components/shared/ContentProtection";
 import { organizationSchema, localBusinessSchema } from "@/lib/schema";
+import { seoService } from "@/services/seo.service";
 import NextTopLoader from 'nextjs-toploader';
 import Preloader from "@/components/shared/Preloader";
 import "./globals.css";
 
-// Single, professional Vietnamese-first typeface used across the whole system
-// (headings, body and labels). Purpose-built for Vietnamese diacritics, which
-// reads cleaner and more corporate than the previous Inter/Playfair pairing.
 const beVietnamPro = Be_Vietnam_Pro({
   subsets: ['latin', 'vietnamese'],
   display: 'swap',
@@ -24,79 +22,144 @@ export const viewport = {
   initialScale: 1,
 };
 
-export const metadata: Metadata = {
-  title: {
-    default: "BINOVET - BIOTECHNOLOGY VETERINARY.,J.S.C",
-    template: "%s | BINOVET"
-  },
-  description: "BINOVET tự hào là đơn vị tiên phong trong sản xuất và phân phối dược thú y trang trại tại Việt Nam với công nghệ tiên tiến từ Hoa Kỳ. Nhà máy đạt tiêu chuẩn GMP-WHO.",
-  keywords: ["dược thú y", "binovet", "chăn nuôi", "gmp-who", "phòng bệnh vật nuôi", "điều trị bệnh thú y"],
-  authors: [{ name: "BINOVET Team" }],
-  metadataBase: new URL("https://binovet.com.vn"),
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
+export async function generateMetadata(): Promise<Metadata> {
+  let settings;
+  try {
+    settings = await seoService.getSettingsDTO();
+  } catch {
+    settings = null;
+  }
+
+  const baseUrl = settings?.siteUrl || "https://binovet.com.vn";
+  const siteName = settings?.siteName || "BINOVET";
+  const defaultTitle = settings?.defaultMetaTitle || "BINOVET - BIOTECHNOLOGY VETERINARY.,J.S.C";
+  const defaultDesc =
+    settings?.defaultMetaDescription ||
+    "BINOVET tự hào là đơn vị tiên phong trong sản xuất và phân phối dược thú y trang trại tại Việt Nam với công nghệ tiên tiến từ Hoa Kỳ. Nhà máy đạt tiêu chuẩn GMP-WHO.";
+  const keywords = (settings?.defaultKeywords || "dược thú y, binovet, chăn nuôi, gmp-who")
+    .split(',')
+    .map((k) => k.trim())
+    .filter(Boolean);
+  const defaultOg = settings?.defaultOgImage || "/images/about.svg";
+
+  return {
+    title: {
+      default: defaultTitle,
+      template: `%s | ${siteName}`,
+    },
+    description: defaultDesc,
+    keywords,
+    authors: [{ name: `${siteName} Team` }],
+    metadataBase: new URL(baseUrl),
+    robots: {
       index: true,
       follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
-    },
-  },
-  openGraph: {
-    type: "website",
-    locale: "vi_VN",
-    url: "https://binovet.com.vn",
-    siteName: "BINOVET",
-    title: "BINOVET - BIOTECHNOLOGY VETERINARY.,J.S.C",
-    description: "Tiên phong sản xuất dược thú y công nghệ USA tại Việt Nam. Nhà máy đạt chuẩn GMP-WHO.",
-    images: [
-      {
-        url: "/images/about.svg",
-        width: 1200,
-        height: 630,
-        alt: "BINOVET - BIOTECHNOLOGY VETERINARY.,J.S.C",
+      googleBot: {
+        index: true,
+        follow: true,
+        'max-video-preview': -1,
+        'max-image-preview': 'large',
+        'max-snippet': -1,
       },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "BINOVET - BIOTECHNOLOGY VETERINARY.,J.S.C",
-    description: "Tiên phong sản xuất dược thú y công nghệ USA tại Việt Nam.",
-    images: ["/images/about.svg"],
-  },
-  icons: {
-    icon: [
-      { url: '/images/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
-      { url: '/images/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
-      { url: '/images/android-chrome-192x192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/images/favicon.ico' },
-    ],
-    apple: [
-      { url: '/images/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
-    ],
-  },
-  manifest: '/images/site.webmanifest',
-  verification: {
-    google: 'chW742CBbHiq1N1wt4y4l9zpfbcqZhjEOaXaOTVDbcI',
-  },
-  alternates: {
-    canonical: "https://binovet.com.vn",
-  },
-  category: "veterinary",
-  classification: "Pharmaceutical",
-};
+    },
+    openGraph: {
+      type: "website",
+      locale: "vi_VN",
+      url: baseUrl,
+      siteName,
+      title: defaultTitle,
+      description: defaultDesc,
+      images: [
+        {
+          url: defaultOg,
+          width: 1200,
+          height: 630,
+          alt: defaultTitle,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: defaultTitle,
+      description: defaultDesc,
+      images: [defaultOg],
+    },
+    icons: {
+      icon: [
+        { url: '/images/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+        { url: '/images/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
+        { url: '/images/android-chrome-192x192.png', sizes: '192x192', type: 'image/png' },
+        { url: '/images/favicon.ico' },
+      ],
+      apple: [
+        { url: '/images/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+      ],
+    },
+    manifest: '/images/site.webmanifest',
+    verification: {
+      google: settings?.googleVerification || 'chW742CBbHiq1N1wt4y4l9zpfbcqZhjEOaXaOTVDbcI',
+      ...(settings?.bingVerification ? { other: { 'msvalidate.01': settings.bingVerification } } : {}),
+    },
+    alternates: {
+      canonical: baseUrl,
+    },
+    category: "veterinary",
+    classification: "Pharmaceutical",
+  };
+}
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  let settings;
+  try {
+    settings = await seoService.getSettingsDTO();
+  } catch {
+    settings = null;
+  }
+
+  const baseUrl = (settings?.siteUrl || "https://binovet.com.vn").replace(/\/+$/, '');
+  const schemaCfg = settings?.schemaConfig;
+  const orgData = schemaCfg?.organization;
+  const lbData = schemaCfg?.localBusiness;
+
+  const orgJsonLd = {
+    ...organizationSchema,
+    "@id": baseUrl,
+    url: baseUrl,
+    name: orgData?.name || organizationSchema.name,
+    alternateName: orgData?.alternateName || organizationSchema.alternateName,
+    description: orgData?.description || organizationSchema.description,
+    logo: orgData?.logo?.startsWith('http') ? orgData.logo : `${baseUrl}${orgData?.logo || '/images/logo.png'}`,
+    sameAs: [orgData?.facebook, orgData?.youtube].filter(Boolean),
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "Customer Support",
+      telephone: orgData?.phone || organizationSchema.contactPoint.telephone,
+      email: orgData?.email || organizationSchema.contactPoint.email,
+    },
+  };
+
+  const localBusinessJsonLd = {
+    ...localBusinessSchema,
+    "@id": `${baseUrl}/#localbusiness`,
+    url: baseUrl,
+    name: lbData?.name || localBusinessSchema.name,
+    description: lbData?.description || localBusinessSchema.description,
+    telephone: lbData?.telephone || localBusinessSchema.telephone,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: lbData?.streetAddress || '',
+      addressLocality: lbData?.addressLocality || 'Hà Nội',
+      addressCountry: lbData?.addressCountry || 'VN',
+    },
+  };
+
   return (
     <html lang="vi" className={beVietnamPro.variable} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
-        {/* Remove browser extension attributes (e.g. Bitdefender bis_skin_checked) before React hydration */}
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -122,34 +185,39 @@ export default function RootLayout({
             `,
           }}
         />
-        {/* JSON-LD Schema Markup */}
-        <Script
-          id="organization-schema"
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
-        />
-        <Script
-          id="local-business-schema"
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessSchema) }}
-        />
-        <Script
-          id="website-schema"
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              "@context": "https://schema.org",
-              "@type": "WebSite",
-              "url": "https://binovet.com.vn",
-              "name": "BINOVET",
-              "potentialAction": {
-                "@type": "SearchAction",
-                "target": "https://binovet.com/search?q={search_term_string}",
-                "query-input": "required name=search_term_string"
-              }
-            })
-          }}
-        />
+        {(schemaCfg?.organizationEnabled ?? true) && (
+          <Script
+            id="organization-schema"
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+          />
+        )}
+        {(schemaCfg?.localBusinessEnabled ?? true) && (
+          <Script
+            id="local-business-schema"
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd) }}
+          />
+        )}
+        {(schemaCfg?.websiteEnabled ?? true) && (
+          <Script
+            id="website-schema"
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "WebSite",
+                "url": baseUrl,
+                "name": settings?.siteName || "BINOVET",
+                "potentialAction": {
+                  "@type": "SearchAction",
+                  "target": `${baseUrl}/san-pham?search={search_term_string}`,
+                  "query-input": "required name=search_term_string"
+                }
+              })
+            }}
+          />
+        )}
         <meta name="theme-color" content="#0a4d8c" />
       </head>
       <body className={`${beVietnamPro.className} antialiased min-h-screen`} suppressHydrationWarning>
@@ -175,4 +243,3 @@ export default function RootLayout({
     </html>
   );
 }
-

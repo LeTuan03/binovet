@@ -3,8 +3,11 @@ export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Eye, Home, LayoutGrid, SearchX, ChevronRight } from 'lucide-react';
-import { productService, categoryService } from '@/services';
+import { Metadata } from 'next';
+import Script from 'next/script';
+import { productService, categoryService, seoService } from '@/services';
 import { ProductSummary, Category } from '@/types';
+import { EntitySeoData } from '@/types/seo';
 import Pagination from '@/components/shared/Pagination';
 import ProductSearch from '@/components/shared/ProductSearch';
 import ProductSort from '@/components/shared/ProductSort';
@@ -15,6 +18,46 @@ import { resolveLocale, localePath } from '@/lib/i18n/config';
 import { localizeAll } from '@/lib/i18n/localize';
 
 const ITEMS_PER_PAGE = 6;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string; slug: string }>;
+}): Promise<Metadata> {
+  const { locale: rawLocale, slug } = await params;
+  const locale = resolveLocale(rawLocale);
+  const categories = localizeAll(await categoryService.getAll(), locale);
+  const cat = Array.isArray(categories) ? categories.find((c: Category) => c.slug === slug) : undefined;
+
+  if (!cat) {
+    return {
+      title: locale === 'en' ? 'Category not found - BINOVET' : 'Không tìm thấy danh mục - BINOVET',
+    };
+  }
+
+  let settings;
+  try {
+    settings = await seoService.getSettingsDTO();
+  } catch {
+    settings = null;
+  }
+
+  const seo = (cat.seoData as EntitySeoData) || {};
+  return seoService.buildEntityMetadata({
+    locale,
+    seoData: seo,
+    siteUrl: settings?.siteUrl,
+    siteName: settings?.siteName,
+    defaultOgImage: settings?.defaultOgImage,
+    path: `/san-pham/danh-muc/${cat.slug}`,
+    fallbackTitle: locale === 'en' ? `${cat.name} - BINOVET` : `${cat.name} - Dược Thú Y BINOVET`,
+    fallbackDescription:
+      locale === 'en'
+        ? `Explore ${cat.name} veterinary products from BINOVET (GMP-WHO).`
+        : `Khám phá các sản phẩm ${cat.name} đạt chuẩn GMP-WHO từ BINOVET.`,
+    fallbackKeywords: ['dược thú y', 'binovet', cat.name],
+  });
+}
 
 export default async function CategoryPage({ params, searchParams }: Readonly<{
   params: Promise<{ locale: string; slug: string }>;
@@ -72,6 +115,18 @@ export default async function CategoryPage({ params, searchParams }: Readonly<{
 
   return (
     <div className="bg-white min-h-screen pb-20">
+      <Script
+        id={`category-schema-${currentCategory.id}`}
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": (currentCategory.seoData as EntitySeoData)?.schemaType || "CollectionPage",
+            name: currentCategory.name,
+            url: `https://binovet.com.vn${localePath(locale, `/san-pham/danh-muc/${currentCategory.slug}`)}`,
+          }),
+        }}
+      />
       <PageHero
         locale={locale}
         eyebrow={locale === 'en' ? 'Product category' : 'Danh mục sản phẩm'}

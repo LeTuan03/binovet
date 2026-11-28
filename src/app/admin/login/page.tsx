@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Form, Input, Button, Checkbox, Card, App } from 'antd';
 import { UserOutlined, LockOutlined, ArrowRightOutlined } from '@ant-design/icons';
 import { useRouter } from 'next/navigation';
@@ -8,31 +8,62 @@ import { useRouter } from 'next/navigation';
 export default function AdminLoginPage() {
   const { message: msg } = App.useApp();
   const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (token && token === process.env.NEXT_PUBLIC_ACCESS_TOKEN_SECRET) {
-      router.push('/admin');
-    }
+    fetch('/api/admin/auth/me', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.user) {
+          router.push(data.user.role === 'SEO' ? '/admin/seo' : '/admin');
+        }
+      })
+      .catch(() => {});
   }, [router]);
 
-  const onFinish = (values: any) => {
-    const user = values.username;
-    const password = values.password;
-    if (user === process.env.NEXT_PUBLIC_ADMIN_USERNAME && password === process.env.NEXT_PUBLIC_ADMIN_PASSWORD) {
-      msg.success('Đăng nhập thành công!');
-      localStorage.setItem('admin_token', process.env.NEXT_PUBLIC_ACCESS_TOKEN_SECRET || '');
-      setTimeout(() => {
-        router.push('/admin');
-      }, 1000);
-    } else {
-      msg.error('Tên đăng nhập hoặc mật khẩu không đúng!');
+  const onFinish = async (values: any) => {
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/admin/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          username: values.username,
+          password: values.password,
+          remember: values.remember,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        msg.error(data.error || 'Tên đăng nhập hoặc mật khẩu không đúng!');
+        return;
+      }
+
+      if (data.accessToken) {
+        localStorage.setItem('admin_token', data.accessToken);
+      } else {
+        localStorage.setItem('admin_token', process.env.NEXT_PUBLIC_ACCESS_TOKEN_SECRET || 'authenticated');
+      }
+      if (data.sessionToken) {
+        localStorage.setItem('admin_session', data.sessionToken);
+      }
+      if (data.user) {
+        localStorage.setItem('admin_user', JSON.stringify(data.user));
+      }
+
+      msg.success(`Xin chào ${data.user?.name || data.user?.username}!`);
+      const target = data.user?.role === 'SEO' ? '/admin/seo' : '/admin';
+      router.push(target);
+    } catch {
+      msg.error('Không thể kết nối máy chủ đăng nhập');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
     <div className="min-h-screen bg-[#f6f4ef] flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Soft navy radial wash */}
       <div className="pointer-events-none absolute top-[-20%] left-1/2 -translate-x-1/2 w-[70%] h-[55%] bg-[radial-gradient(closest-side,rgba(10,77,140,0.10),transparent)]"></div>
 
       <div className="w-full max-w-md relative z-10">
@@ -50,7 +81,7 @@ export default function AdminLoginPage() {
             </div>
           </div>
           <h1 className="font-display text-3xl font-semibold text-ink tracking-tight">BINOVET</h1>
-          <p className="text-[#4a5a6a] text-sm mt-1.5">Hệ thống Quản trị nội dung</p>
+          <p className="text-[#4a5a6a] text-sm mt-1.5">Hệ thống Quản trị Nội dung &amp; Phân hệ SEO</p>
         </div>
 
         <Card className="rounded-2xl border border-[#eef1f5] shadow-[0_12px_40px_rgba(12,34,54,0.10)] p-2 md:p-5">
@@ -63,11 +94,11 @@ export default function AdminLoginPage() {
           >
             <Form.Item
               name="username"
-              rules={[{ required: true, message: 'Vui lòng nhập tên đăng nhập!' }]}
+              rules={[{ required: true, message: 'Vui lòng nhập tên đăng nhập hoặc email!' }]}
             >
               <Input
                 prefix={<UserOutlined className="text-[#94a3b8]" />}
-                placeholder="Tên đăng nhập"
+                placeholder="Tên đăng nhập hoặc Email (admin / seo)"
                 className="rounded-xl h-12"
               />
             </Form.Item>
@@ -87,15 +118,14 @@ export default function AdminLoginPage() {
               <Form.Item name="remember" valuePropName="checked" noStyle>
                 <Checkbox className="text-xs font-medium text-[#4a5a6a]">Ghi nhớ đăng nhập</Checkbox>
               </Form.Item>
-              <a className="text-xs font-semibold text-primary hover:text-primary-dark" href="#">
-                Quên mật khẩu?
-              </a>
+              <span className="text-xs text-[#94a3b8]">Hỗ trợ tài khoản Admin &amp; SEO</span>
             </div>
 
             <Form.Item>
               <Button
                 type="primary"
                 htmlType="submit"
+                loading={submitting}
                 className="w-full h-12 rounded-xl font-semibold text-sm"
                 icon={<ArrowRightOutlined />}
               >

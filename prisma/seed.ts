@@ -1,7 +1,28 @@
-import 'dotenv/config';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { buildDefaultAdminUsers } from '../src/lib/admin-defaults';
+
+// Nạp .env thủ công để chạy ổn định với pnpm (không phụ thuộc hoist `dotenv`).
+function loadEnv() {
+  try {
+    const raw = readFileSync(resolve(process.cwd(), '.env'), 'utf8');
+    for (const line of raw.split(/\r?\n/)) {
+      const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/i.exec(line);
+      if (!m) continue;
+      let val = m[2].trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      process.env[m[1]] ??= val;
+    }
+  } catch {
+    /* bỏ qua nếu không có .env */
+  }
+}
+loadEnv();
 
 // Seed ghi nhiều bản ghi → dùng session pooler (DIRECT_URL) cho ổn định.
 const pool = new Pool({ connectionString: process.env.DIRECT_URL || process.env.DATABASE_URL });
@@ -303,6 +324,12 @@ async function main() {
         order: 2,
       },
     ],
+  });
+
+  // ── Admin & SEO accounts (skip if username/email already exists) ─────────
+  await prisma.adminUser.createMany({
+    data: buildDefaultAdminUsers(),
+    skipDuplicates: true,
   });
 
   console.log('Seed complete.');

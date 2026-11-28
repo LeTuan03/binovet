@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import Link from 'next/link';
-import { articleService, settingService } from '@/services';
+import { articleService, settingService, seoService } from '@/services';
 import { ArticleSummary } from '@/types';
 // import { articles } from '@/lib/data'; // Removed static import
 import Reveal from '@/components/shared/Reveal';
@@ -15,28 +15,14 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const p = await params;
   const locale = resolveLocale(p.locale);
   const isEn = locale === 'en';
-  return {
+  return seoService.buildStaticPageMetadata('tin-tuc', locale, {
     title: isEn ? 'News & Articles - binovet' : 'Tin Tức & Bài Viết - binovet',
     description: isEn
       ? 'The latest news on binovet activities, veterinary industry events and digital transformation trends in modern animal husbandry.'
       : 'Cập nhật tin tức mới nhất về các hoạt động của binovet, sự kiện ngành thú y và xu hướng chuyển đổi số trong chăn nuôi hiện đại.',
     keywords: ['tin tức binovet', 'bài viết thú y', 'chăn nuôi', 'sự kiện ngành', 'kiến thức thú y'],
-    robots: 'index, follow',
-    openGraph: {
-      title: isEn ? 'News & Articles - binovet' : 'Tin Tức & Bài Viết - binovet',
-      description: isEn
-        ? 'The latest news on binovet activities and veterinary industry events.'
-        : 'Cập nhật tin tức mới nhất về các hoạt động của binovet và sự kiện ngành thú y.',
-      url: `https://binovet.com.vn${localePath(locale, '/tin-tuc')}`,
-      images: [
-        {
-          url: '/images/about.svg',
-          width: 1200,
-          height: 630,
-        },
-      ],
-    },
-  };
+    path: '/tin-tuc',
+  });
 }
 
 export default async function NewsPage({ params }: { params: Promise<{ locale: string }> }) {

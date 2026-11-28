@@ -3,27 +3,21 @@ export const dynamic = 'force-dynamic';
 import { Metadata } from 'next';
 import PageHero from '@/components/shared/PageHero';
 import GalleryGrid, { GalleryItem } from '@/components/shared/GalleryGrid';
-import { catalogueService, mediaService } from '@/services';
+import { catalogueService, mediaService, seoService } from '@/services';
 import { resolveLocale } from '@/lib/i18n/config';
 import { localizeAll } from '@/lib/i18n/localize';
 import DocumentList from './CatalogueClient';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
-  const en = resolveLocale((await params).locale) === 'en';
-  const title = en ? 'Photo & Video Gallery - BINOVET' : 'Thư viện ảnh & Video - BINOVET';
-  const description = en
-    ? "Photos and videos of BINOVET's factory, products and standout activities."
-    : 'Hình ảnh và video về nhà máy, sản phẩm và các hoạt động nổi bật của BINOVET.';
-  return {
-    title,
-    description,
-    alternates: { canonical: 'https://binovet.com/thu-vien' },
-    openGraph: {
-      title,
-      description,
-      url: 'https://binovet.com/thu-vien',
-    },
-  };
+  const locale = resolveLocale((await params).locale);
+  const en = locale === 'en';
+  return seoService.buildStaticPageMetadata('thu-vien', locale, {
+    title: en ? 'Photo & Video Gallery - BINOVET' : 'Thư viện ảnh & Video - BINOVET',
+    description: en
+      ? "Photos and videos of BINOVET's factory, products and standout activities."
+      : 'Hình ảnh và video về nhà máy, sản phẩm và các hoạt động nổi bật của BINOVET.',
+    path: '/thu-vien',
+  });
 }
 
 export default async function GalleryPage({ params }: { params: Promise<{ locale: string }> }) {

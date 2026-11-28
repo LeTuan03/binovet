@@ -20,6 +20,8 @@ export class ArticleService {
         excerptEn: true,
         featured: true,
         isDraft: true,
+        seoData: true,
+        seoScore: true,
       },
     });
   }

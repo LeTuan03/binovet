@@ -5,7 +5,8 @@ import {
   ArrowRight, ArrowUpRight, BadgeCheck, Headset, Award, Package, Building2, MapPin, Users,
   FlaskConical, ShieldCheck, PhoneCall, Sparkles,
 } from 'lucide-react';
-import { productService, articleService, bannerService, mediaService, settingService, categoryService } from '@/services';
+import { Metadata } from 'next';
+import { productService, articleService, bannerService, mediaService, settingService, categoryService, seoService } from '@/services';
 import { ProductSummary, ArticleSummary, Category } from '@/types';
 import BannerSlider from '@/components/home/BannerSlider';
 import CategoryMarquee from '@/components/home/CategoryMarquee';
@@ -18,6 +19,18 @@ import Monogram from '@/components/shared/Monogram';
 import { resolveLocale, localePath } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/getDictionary';
 import { localize, localizeAll } from '@/lib/i18n/localize';
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const locale = resolveLocale((await params).locale);
+  const en = locale === 'en';
+  return seoService.buildStaticPageMetadata('home', locale, {
+    title: en ? 'BINOVET - USA Technology Veterinary Pharmaceuticals' : 'BINOVET - Dược Thú Y Công Nghệ USA Chuẩn GMP-WHO',
+    description: en
+      ? 'BINOVET is a pioneer in manufacturing and distributing GMP-WHO veterinary pharmaceuticals in Vietnam built on USA biotechnology.'
+      : 'BINOVET tự hào là đơn vị tiên phong trong sản xuất và phân phối dược thú y trang trại tại Việt Nam với công nghệ tiên tiến từ Hoa Kỳ.',
+    path: '/',
+  });
+}
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const locale = resolveLocale((await params).locale);

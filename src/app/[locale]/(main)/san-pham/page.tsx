@@ -1,6 +1,6 @@
 export const dynamic = 'force-dynamic';
 
-import { productService, categoryService } from '@/services';
+import { productService, categoryService, seoService } from '@/services';
 import { Category, ProductSummary } from '@/types';
 import Pagination from '@/components/shared/Pagination';
 import FadeUp from '@/components/shared/FadeUp';
@@ -15,31 +15,18 @@ import { resolveLocale, localePath } from '@/lib/i18n/config';
 import { localizeAll } from '@/lib/i18n/localize';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
-  const en = resolveLocale((await params).locale) === 'en';
-  const title = en ? 'Products - binovet' : 'Danh mục Sản phẩm - binovet';
-  const description = en
-    ? 'Catalogue of high-quality veterinary medicines, supplements and antibiotics from binovet. GMP-WHO standard products built on advanced USA technology.'
-    : 'Danh mục các loại dược thú y, thuốc bổ trợ, kháng sinh chất lượng cao từ binovet. Sản phẩm đạt chuẩn GMP-WHO với công nghệ tiên tiến từ USA.';
-  return {
-    title,
-    description,
+  const locale = resolveLocale((await params).locale);
+  const en = locale === 'en';
+  return seoService.buildStaticPageMetadata('san-pham', locale, {
+    title: en ? 'Products - binovet' : 'Danh mục Sản phẩm - binovet',
+    description: en
+      ? 'Catalogue of high-quality veterinary medicines, supplements and antibiotics from binovet. GMP-WHO standard products built on advanced USA technology.'
+      : 'Danh mục các loại dược thú y, thuốc bổ trợ, kháng sinh chất lượng cao từ binovet. Sản phẩm đạt chuẩn GMP-WHO với công nghệ tiên tiến từ USA.',
     keywords: en
       ? ['veterinary medicine', 'supplements', 'antibiotics', 'binovet', 'livestock products']
       : ['dược thú y', 'thuốc bổ trợ', 'kháng sinh', 'binovet', 'sản phẩm chăn nuôi'],
-    robots: 'index, follow',
-    openGraph: {
-      title,
-      description,
-      url: 'https://binovet.com/san-pham',
-      images: [
-        {
-          url: '/images/about.svg',
-          width: 1200,
-          height: 630,
-        },
-      ],
-    },
-  };
+    path: '/san-pham',
+  });
 }
 
 const ITEMS_PER_PAGE = 12;

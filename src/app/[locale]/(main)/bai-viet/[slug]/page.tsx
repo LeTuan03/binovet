@@ -2,13 +2,14 @@ export const dynamic = 'force-dynamic';
 
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { articleService } from '@/services';
+import { articleService, seoService } from '@/services';
 import { ArticleSummary } from '@/types';
-import { Calendar, ChevronRight, ArrowLeft, Tag } from 'lucide-react';
+import { EntitySeoData } from '@/types/seo';
+import { Calendar, ChevronRight, ArrowLeft, Tag, HelpCircle } from 'lucide-react';
 import ArticleActions from '@/components/shared/ArticleActions';
 import { Metadata } from 'next';
 import Script from 'next/script';
-import { articleSchema } from '@/lib/schema';
+import { articleSchema, faqSchema } from '@/lib/schema';
 import { resolveLocale, localePath } from '@/lib/i18n/config';
 import { localize, localizeAll } from '@/lib/i18n/localize';
 
@@ -74,43 +75,35 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     };
   }
 
+  let settings;
+  try {
+    settings = await seoService.getSettingsDTO();
+  } catch {
+    settings = null;
+  }
+
   const article = localize(raw, locale);
-  const plainTextContent = article.content?.replaceAll(/<[^>]*>/g, '').substring(0, 160) || article.title;
+  const seo = ((raw as any).seoData as EntitySeoData) || {};
+  const plainTextContent =
+    article.excerpt?.trim() ||
+    article.content?.replaceAll(/<[^>]*>/g, '').substring(0, 160) ||
+    article.title;
   const articleImage = article.thumbnail || "/images/default-article.svg";
 
-  return {
-    title: `${article.title} - binovet`,
-    description: plainTextContent,
-    keywords: ['binovet', 'dược thú y', 'chăn nuôi', article.title?.toLowerCase()].filter(Boolean),
-    authors: [{ name: "binovet Editor" }],
-    robots: "index, follow",
-    openGraph: {
-      type: "article",
-      title: article.title,
-      description: plainTextContent,
-      url: `https://binovet.com.vn${localePath(locale, `/bai-viet/${article.slug}`)}`,
-      siteName: "BINOVET",
-      publishedTime: article.publishDate,
-      authors: ["Binovet Team"],
-      images: [
-        {
-          url: articleImage,
-          width: 1200,
-          height: 630,
-          alt: article.title,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: article.title,
-      description: plainTextContent,
-      images: [articleImage],
-    },
-    alternates: {
-      canonical: `https://binovet.com.vn${localePath(locale, `/bai-viet/${article.slug}`)}`,
-    },
-  };
+  return seoService.buildEntityMetadata({
+    locale,
+    seoData: seo,
+    siteUrl: settings?.siteUrl,
+    siteName: settings?.siteName,
+    defaultOgImage: settings?.defaultOgImage,
+    path: `/bai-viet/${article.slug}`,
+    fallbackTitle: `${article.title} - binovet`,
+    fallbackDescription: plainTextContent,
+    fallbackKeywords: ['binovet', 'dược thú y', 'chăn nuôi', article.title?.toLowerCase()].filter(Boolean) as string[],
+    fallbackImage: articleImage,
+    ogType: 'article',
+    publishedTime: article.publishDate,
+  });
 }
 
 export default async function ArticleDetailPage({ params }: Readonly<{ params: Promise<{ locale: string; slug: string }> }>) {
@@ -124,8 +117,9 @@ export default async function ArticleDetailPage({ params }: Readonly<{ params: P
   }
 
   const article = localize(rawArticle, locale);
+  const seo = ((rawArticle as any).seoData as EntitySeoData) || {};
+  const faqs = Array.isArray(seo.faqItems) ? seo.faqItems.filter((f) => f.question && f.answer) : [];
 
-  // Get related articles
   const relatedArticles = localizeAll(
     articles
       .filter((a: ArticleSummary) => a.category === article.category && a.id !== article.id && !a.isDraft)
@@ -133,8 +127,17 @@ export default async function ArticleDetailPage({ params }: Readonly<{ params: P
     locale,
   );
 
-  // Process content (inject heading IDs for anchor links)
   const { processedHtml } = processContentWithHeadings(article.content || "");
+  const schemaObj = {
+    ...articleSchema({
+      title: seo.metaTitle || article.title,
+      description: seo.metaDescription || article.excerpt || article.content?.replaceAll(/<[^>]*>/g, '').substring(0, 160) || "",
+      publishDate: article.publishDate,
+      slug: article.slug,
+      image: article.thumbnail,
+    }),
+    "@type": seo.schemaType || "NewsArticle",
+  };
 
   return (
     <div className="bg-white min-h-screen">
@@ -142,15 +145,18 @@ export default async function ArticleDetailPage({ params }: Readonly<{ params: P
         id={`article-schema-${article.id}`}
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(articleSchema({
-            title: article.title,
-            description: article.content?.replaceAll(/<[^>]*>/g, '').substring(0, 160) || "",
-            publishDate: article.publishDate,
-            slug: article.slug,
-            image: article.thumbnail,
-          }))
+          __html: JSON.stringify(schemaObj)
         }}
       />
+      {faqs.length > 0 && (
+        <Script
+          id={`faq-schema-${article.id}`}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(faqSchema(faqs))
+          }}
+        />
+      )}
       <Script
         id={`breadcrumb-schema-${article.id}`}
         type="application/ld+json"
@@ -211,6 +217,25 @@ export default async function ArticleDetailPage({ params }: Readonly<{ params: P
           </header>
 
           <div className="article-content prose prose-editorial max-w-none prose-h2:scroll-mt-32" dangerouslySetInnerHTML={{ __html: processedHtml }} />
+
+          {faqs.length > 0 && (
+            <section className="mt-12 rounded-2xl border border-line bg-cream p-6 md:p-8">
+              <div className="flex items-center gap-2.5 mb-5">
+                <HelpCircle size={20} className="text-secondary" />
+                <h2 className="font-display font-semibold text-xl text-ink m-0">
+                  {locale === 'en' ? 'Frequently Asked Questions' : 'Câu hỏi thường gặp'}
+                </h2>
+              </div>
+              <div className="space-y-4">
+                {faqs.map((faq, idx) => (
+                  <div key={idx} className="rounded-xl bg-white border border-line p-4">
+                    <h3 className="font-display font-semibold text-base text-ink mb-2">{faq.question}</h3>
+                    <p className="text-sm text-ink-soft leading-relaxed m-0">{faq.answer}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Category tags + share */}
           <div className="mt-12 pt-7 border-t border-line flex flex-col sm:flex-row items-center justify-between gap-5 no-print">

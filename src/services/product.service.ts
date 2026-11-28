@@ -19,6 +19,8 @@ export class ProductService {
         featured: true,
         registrationNumber: true,
         specifications: true,
+        seoData: true,
+        seoScore: true,
       },
     });
   }

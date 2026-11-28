@@ -20,6 +20,8 @@ model Product {
   descriptionEn      String?
   specifications     Json     @default("[]")
   specificationsEn   Json     @default("[]")
+  seoData            Json     @default("{}")
+  seoScore           Int      @default(0)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -27,10 +29,12 @@ model Product {
 }
 
 model Category {
-  id     BigInt  @id @default(autoincrement())
-  name   String
-  nameEn String?
-  slug   String  @unique
+  id       BigInt  @id @default(autoincrement())
+  name     String
+  nameEn   String?
+  slug     String  @unique
+  seoData  Json    @default("{}")
+  seoScore Int     @default(0)
 
   @@map("categories")
 }
@@ -49,6 +53,8 @@ model Article {
   contentEn   String?
   featured    Boolean  @default(false)
   isDraft     Boolean  @default(false)
+  seoData     Json     @default("{}")
+  seoScore    Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -156,4 +162,110 @@ model ContactRequest {
 
   @@index([status])
   @@map("contact_requests")
+}
+
+model AdminUser {
+  id           BigInt    @id @default(autoincrement())
+  username     String    @unique
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         String    @default("SEO") // "SuperAdmin" | "Editor" | "SEO"
+  isActive     Boolean   @default(true)
+  lastActive   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("admin_users")
+}
+
+model SeoSetting {
+  id                     BigInt   @id @default(1)
+  siteUrl                String   @default("https://binovet.com.vn")
+  siteName               String   @default("BINOVET")
+  defaultMetaTitle       String   @default("BINOVET - BIOTECHNOLOGY VETERINARY.,J.S.C")
+  defaultMetaDescription String   @default("BINOVET tự hào là đơn vị tiên phong trong sản xuất và phân phối dược thú y trang trại tại Việt Nam với công nghệ tiên tiến từ Hoa Kỳ. Nhà máy đạt tiêu chuẩn GMP-WHO.")
+  defaultKeywords        String   @default("dược thú y, binovet, chăn nuôi, gmp-who, phòng bệnh vật nuôi, điều trị bệnh thú y")
+  defaultOgImage         String   @default("/images/about.svg")
+  googleVerification     String   @default("chW742CBbHiq1N1wt4y4l9zpfbcqZhjEOaXaOTVDbcI")
+  bingVerification       String   @default("")
+  robotsTxt              String   @default("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: https://binovet.com.vn/sitemap.xml")
+  sitemapConfig          Json     @default("{}")
+  schemaConfig           Json     @default("{}")
+  aiProvider             String   @default("groq") // "groq" | "openrouter" | "gemini"
+  aiAutoFallback         Boolean  @default(true)
+  groqApiKey             String?
+  groqModel              String   @default("openai/gpt-oss-120b")
+  openrouterApiKey       String?
+  openrouterModel        String   @default("openrouter/free")
+  geminiApiKey           String?
+  geminiModel            String   @default("gemini-3.8-flash")
+  geminiDefaultTone      String   @default("Chuyên nghiệp, chuẩn khoa học thú y, dễ hiểu với người chăn nuôi và chủ trang trại")
+  updatedAt              DateTime @updatedAt
+
+  @@map("seo_settings")
+}
+
+model SeoPage {
+  id                BigInt   @id @default(autoincrement())
+  pageKey           String   @unique // home, gioi-thieu, san-pham, tin-tuc, cam-nang-chan-nuoi, lien-he, thu-vien
+  pageName          String
+  path              String
+  metaTitle         String   @default("")
+  metaTitleEn       String   @default("")
+  metaDescription   String   @default("")
+  metaDescriptionEn String   @default("")
+  keywords          String   @default("")
+  keywordsEn        String   @default("")
+  focusKeyword      String   @default("")
+  secondaryKeywords String[] @default([])
+  canonicalUrl      String   @default("")
+  ogTitle           String   @default("")
+  ogDescription     String   @default("")
+  ogImage           String   @default("")
+  noIndex           Boolean  @default(false)
+  schemaType        String   @default("WebPage")
+  customSchema      Json?
+  seoScore          Int      @default(0)
+  updatedAt         DateTime @updatedAt
+
+  @@map("seo_pages")
+}
+
+model AiGenerationLog {
+  id        BigInt   @id @default(autoincrement())
+  action    String // keyword_research | generate_article | rewrite_article | suggest_meta | analyze_content | auto_generate_from_data
+  prompt    String
+  result    Json     @default("{}")
+  model     String
+  createdBy String?
+  createdAt DateTime @default(now())
+
+  @@map("ai_generation_logs")
+}
+
+model SeoAutoSchedule {
+  id               BigInt    @id @default(autoincrement())
+  name             String
+  isActive         Boolean   @default(true)
+  frequency        String    @default("daily") // "hourly" | "daily" | "weekly" | "custom_hours"
+  intervalHours    Int       @default(24)
+  runTime          String    @default("08:00")
+  articlesPerRun   Int       @default(1)
+  targetCategory   String    @default("cam-nang")
+  sourceType       String    @default("products") // "products" | "categories" | "mixed"
+  targetProductIds String[]  @default([])
+  wordCount        Int       @default(1200)
+  language         String    @default("vi")
+  saveAsDraft      Boolean   @default(true)
+  extraPrompt      String    @default("")
+  lastRunAt        DateTime?
+  nextRunAt        DateTime?
+  lastStatus       String    @default("idle") // "idle" | "running" | "success" | "error"
+  lastMessage      String    @default("")
+  totalGenerated   Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@map("seo_auto_schedules")
 }

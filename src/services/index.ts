@@ -7,3 +7,4 @@ export { bannerService } from './banner.service';
 export { mediaService } from './media.service';
 export { contactService } from './contact.service';
 export { catalogueService } from './catalogue.service';
+export { seoService } from './seo.service';

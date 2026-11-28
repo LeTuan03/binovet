@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { requireAdminAuth } from '@/lib/admin-auth';
 import {
   productService,
   categoryService,
@@ -83,13 +84,15 @@ export async function POST(
   { params }: { params: Promise<{ type: string }> }
 ) {
   const { type } = await params;
-  
-  // Basic security check for modification requests
-  const authHeader = request.headers.get('authorization');
-  const expectedToken = process.env.ADMIN_SECRET_TOKEN || 'binovet-dev-token';
-  
-  if (authHeader !== `Bearer ${expectedToken}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const seoAllowedTypes = new Set(['articles', 'categories', 'products']);
+  const allowedRoles = seoAllowedTypes.has(type)
+    ? (['SuperAdmin', 'Editor', 'SEO'] as const)
+    : (['SuperAdmin', 'Editor'] as const);
+
+  const auth = await requireAdminAuth(request, [...allowedRoles]);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
