@@ -895,9 +895,9 @@ function SeoArticlesContent() {
                                 {inlineImages.map((img, idx) => (
                                   <div key={`${img.src}-${idx}`} className="p-3 bg-white rounded-xl border border-[#eef1f5] flex gap-3 items-start">
                                     <img src={img.src} alt={img.alt} className="w-16 h-16 rounded-lg object-cover border shrink-0" />
-                                    <div className="flex-1 space-y-2">
+                                    <div className="flex-1 min-w-0 space-y-2">
                                       <div className="flex items-center gap-2 flex-wrap">
-                                        <code className="text-[11px] text-[#0a4d8c]">{img.filename}</code>
+                                        <code className="text-[11px] text-[#0a4d8c] break-all">{img.filename}</code>
                                         <Tag color={img.hasAlt ? 'green' : 'red'} className="text-[10px]">
                                           {img.hasAlt ? 'Có ALT' : 'Thiếu ALT'}
                                         </Tag>

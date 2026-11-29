@@ -415,9 +415,8 @@ body {
   margin: 1.7em 0;
 }
 
-.ant-table-container {
-  max-height: calc(100vh - 390px);
-  overflow-y: scroll;
+.admin-table .ant-table-content {
+  overflow-x: auto;
 }
 @media print {
   .no-print,
@@ -475,6 +474,17 @@ body {
 /* ============================================================
    ADMIN — colored (navy) sidebar
    ============================================================ */
+.admin-sider .ant-layout-sider-children {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* Allow vertical Form.Item labels with right-aligned action buttons to stretch full width */
+.ant-form-vertical .ant-form-item-label > label {
+  width: 100%;
+}
+
 /* light scrollbar inside the dark sider */
 .admin-sider-scroll::-webkit-scrollbar { width: 6px; }
 .admin-sider-scroll::-webkit-scrollbar-thumb {

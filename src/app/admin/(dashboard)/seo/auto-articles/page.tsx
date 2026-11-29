@@ -391,7 +391,7 @@ export default function SeoAutoArticlesPage() {
             <strong>{categories.length} danh mục</strong> · <strong>{totalArticles} bài viết</strong> (dùng để tránh trùng chủ đề và tự chèn Internal Link)
           </span>
         }
-        description="AI sẽ tự động đọc thông số kỹ thuật, thành phần, công dụng, số đăng ký sản phẩm và danh mục trong PostgreSQL để viết bài chuẩn SEO, mặc định lưu ở trạng thái Bản nháp để đội ngũ SEO duyệt trước khi xuất bản."
+        description="AI sẽ tự động đọc thông số kỹ thuật, thành phần, công dụng, số đăng ký sản phẩm và danh mục để viết bài chuẩn SEO, mặc định lưu ở trạng thái Bản nháp để đội ngũ SEO duyệt trước khi xuất bản."
         className="rounded-2xl"
       />
 
@@ -412,14 +412,14 @@ export default function SeoAutoArticlesPage() {
         className="rounded-2xl border-[#eef1f5]"
       >
         <Row gutter={[16, 16]}>
-          <Col xs={24} lg={14}>
+          <Col xs={24} lg={sourceMode === 'product' || sourceMode === 'category' ? 14 : 24}>
             <div className="text-xs font-semibold mb-1.5">Chế độ chọn dữ liệu nguồn</div>
             <Radio.Group
               value={sourceMode}
               onChange={(e) => setSourceMode(e.target.value)}
               optionType="button"
               buttonStyle="solid"
-              className="w-full"
+              className="w-full flex flex-wrap gap-2 [&_.ant-radio-button-wrapper]:rounded-lg [&_.ant-radio-button-wrapper]:before:hidden"
             >
               <Radio.Button value="auto">Tự động thông minh</Radio.Button>
               <Radio.Button value="product">Chọn Sản phẩm</Radio.Button>
@@ -464,7 +464,7 @@ export default function SeoAutoArticlesPage() {
             </Col>
           )}
 
-          <Col xs={12} md={6}>
+          <Col xs={24} sm={12} md={6}>
             <div className="text-xs font-semibold mb-1.5">Chuyên mục lưu bài</div>
             <Select
               className="w-full"

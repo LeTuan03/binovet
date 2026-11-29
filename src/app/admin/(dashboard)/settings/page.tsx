@@ -62,7 +62,7 @@ export default function AdminSettingsPage() {
         <h1 className="text-2xl font-semibold text-[#0c2236] mt-2 tracking-tight">Cài đặt Website & Liên hệ</h1>
       </div>
 
-      <div className="bg-white p-2 rounded-2xl shadow-sm border border-gray-100 min-h-[600px]">
+      <div className="bg-white px-6 pt-3 pb-6 rounded-2xl shadow-sm border border-gray-100">
         <Form form={form} layout="vertical" onFinish={handleSave}>
           <Tabs
             className="admin-settings-tabs"
@@ -71,7 +71,7 @@ export default function AdminSettingsPage() {
                 key: 'general',
                 label: <span className="flex items-center gap-2 font-bold"><HomeOutlined /> Thông tin cơ sở</span>,
                 children: (
-                  <div className="p-8 max-h-[calc(100vh-300px)] overflow-y-auto">
+                  <div className="pt-4 pb-2">
                     <h3 className="text-xl font-semibold mb-6 border-b pb-2 tracking-tight text-primary">Trụ sở & Chi nhánh</h3>
                     <Form.Item name="companyName" label="Tên công ty" rules={[{ required: true }]}>
                       <Input size="large" className="rounded-xl" />
@@ -88,7 +88,7 @@ export default function AdminSettingsPage() {
                     <Form.Item name="addressHCM" label="Chi nhánh (Miền Nam)">
                       <Input size="large" className="rounded-xl" />
                     </Form.Item>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <Form.Item name="hotline1" label="Hotline 1">
                         <Input size="large" className="rounded-xl" prefix={<PhoneOutlined />} />
                       </Form.Item>
@@ -116,7 +116,7 @@ export default function AdminSettingsPage() {
                 key: 'social',
                 label: <span className="flex items-center gap-2 font-bold"><FacebookOutlined /> Mạng xã hội</span>,
                 children: (
-                  <div className="p-8 max-h-[calc(100vh-300px)] overflow-y-auto">
+                  <div className="pt-4 pb-2">
                     <h3 className="text-xl font-semibold mb-6 border-b pb-2 tracking-tight text-primary">Liên kết Cộng đồng</h3>
                     <Form.Item name={['social', 'facebook']} label="Facebook Page URL">
                       <Input size="large" className="rounded-xl" prefix={<FacebookOutlined className="text-blue-600" />} placeholder="https://facebook.com/..." />
@@ -135,7 +135,7 @@ export default function AdminSettingsPage() {
                 key: 'support',
                 label: <span className="flex items-center gap-2 font-bold"><UserOutlined /> Hỗ trợ kỹ thuật</span>,
                 children: (
-                  <div className="p-8 max-h-[calc(100vh-300px)] overflow-y-auto">
+                  <div className="pt-4 pb-2">
                     <h3 className="text-xl font-semibold mb-6 border-b pb-2 tracking-tight text-primary">Thông tin Bác sĩ thú y</h3>
                     <Form.Item name={['support', 'doctorName']} label="Họ tên BSTY">
                       <Input size="large" className="rounded-xl" />

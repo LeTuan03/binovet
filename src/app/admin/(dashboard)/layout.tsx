@@ -463,7 +463,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     >
       <AdminLoadingProvider>
         <App>
-          <Layout hasSider className="h-screen">
+          <Layout hasSider className="min-h-screen" style={{ background: '#f6f4ef' }}>
             <Sider
               trigger={null}
               collapsible
@@ -471,23 +471,25 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               theme="light"
               width={256}
               collapsedWidth={68}
+              className="admin-sider"
               style={{
                 overflow: 'hidden',
                 height: '100vh',
                 position: 'sticky',
                 top: 0,
                 left: 0,
+                alignSelf: 'flex-start',
+                zIndex: 20,
                 background: 'linear-gradient(180deg, #0a4d8c 0%, #083f73 52%, #072e57 100%)',
                 borderRight: '1px solid rgba(255,255,255,0.06)',
                 boxShadow: '1px 0 24px rgba(7,46,87,0.28)',
                 transition: 'width 0.2s cubic-bezier(0.4,0,0.2,1)',
-                display: 'flex',
-                flexDirection: 'column',
               }}
             >
               <div
                 style={{
                   height: 64,
+                  flexShrink: 0,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: collapsed ? 'center' : 'flex-start',
@@ -555,7 +557,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 )}
               </div>
 
-              <div className="admin-sider-scroll" style={{ padding: '8px 0 16px', flex: 1, overflow: 'auto', height: 'calc(100vh - 180px)' }}>
+              <div className="admin-sider-scroll" style={{ padding: '8px 0 16px', flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
                 <ConfigProvider
                   theme={{
                     components: {
@@ -623,6 +625,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
               <div
                 style={{
+                  flexShrink: 0,
                   borderTop: '1px solid rgba(255,255,255,0.1)',
                   padding: collapsed ? '12px 10px 16px' : '14px 14px 18px',
                   display: 'flex',
@@ -685,7 +688,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               </div>
             </Sider>
 
-            <Layout style={{ background: '#f6f4ef' }}>
+            <Layout style={{ background: '#f6f4ef', minHeight: '100vh', minWidth: 0 }}>
               <Header
                 style={{
                   padding: '0 24px',
@@ -693,7 +696,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   borderBottom: '1px solid #eef1f5',
                   position: 'sticky',
                   top: 0,
-                  zIndex: 10,
+                  zIndex: 15,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',

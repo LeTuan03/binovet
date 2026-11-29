@@ -48,13 +48,13 @@ export default function AdminPageHeader({
           </h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           {extra}
           {onSearch && (
             <Input
               prefix={<SearchOutlined className="text-[#94a3b8]" />}
               placeholder={searchPlaceholder}
-              className="w-64 rounded-lg border-[#eef1f5] h-10 px-4"
+              className="w-full sm:w-64 rounded-lg border-[#eef1f5] h-10 px-4"
               onChange={(e) => onSearch(e.target.value)}
             />
           )}

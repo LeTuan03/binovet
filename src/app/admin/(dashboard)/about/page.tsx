@@ -116,7 +116,7 @@ export default function AdminAboutPage() {
         </div>
       </div>
 
-      <div className="bg-white p-2 rounded-2xl shadow-sm border border-gray-100 min-h-[600px]">
+      <div className="bg-white px-6 pt-3 pb-6 rounded-2xl shadow-sm border border-gray-100">
         <Form form={form} layout="vertical" onFinish={handleSave}>
           <Tabs
             className="admin-settings-tabs"
@@ -129,7 +129,7 @@ export default function AdminAboutPage() {
                   </span>
                 ),
                 children: (
-                  <div className="p-8 max-h-[calc(100vh-270px)] overflow-y-auto">
+                  <div className="pt-4 pb-2">
                     <Form.Item
                       name={[prefix,'lichSu', 'title']}
                       label="Tiêu đề"
@@ -155,11 +155,11 @@ export default function AdminAboutPage() {
                                 key={field.key}
                                 className="p-4 border border-gray-100 rounded-2xl bg-gray-50/40"
                               >
-                                <div className="flex items-start gap-3">
+                                <div className="flex flex-wrap sm:flex-nowrap items-start gap-3">
                                   <Form.Item
                                     name={[field.name, 'year']}
                                     label="Năm"
-                                    className="!mb-2 w-40"
+                                    className="!mb-2 w-full sm:w-40"
                                   >
                                     <Input size="large" className={inputCls} />
                                   </Form.Item>
@@ -207,7 +207,7 @@ export default function AdminAboutPage() {
                   </span>
                 ),
                 children: (
-                  <div className="p-8 max-h-[calc(100vh-270px)] overflow-y-auto">
+                  <div className="pt-4 pb-2">
                     <Form.Item
                       name={[prefix,'gioiThieu', 'title']}
                       label="Tiêu đề"
@@ -226,7 +226,7 @@ export default function AdminAboutPage() {
                     >
                       <TextArea autoSize={{ minRows: 6, maxRows: 12 }} className={inputCls} />
                     </Form.Item>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <Form.Item
                         name={[prefix,'gioiThieu', 'stat1Number']}
                         label="Chỉ số 1 - Số"
@@ -264,7 +264,7 @@ export default function AdminAboutPage() {
                   </span>
                 ),
                 children: (
-                  <div className="p-8 max-h-[calc(100vh-270px)] overflow-y-auto">
+                  <div className="pt-4 pb-2">
                     <Form.Item
                       name={[prefix,'tamNhin', 'visionTitle']}
                       label="Tiêu đề Tầm nhìn"
@@ -352,7 +352,7 @@ export default function AdminAboutPage() {
                     >
                       <TextArea autoSize={{ minRows: 6, maxRows: 12 }} className={inputCls} />
                     </Form.Item>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <Form.Item
                         name={[prefix,'tamNhin', 'quoteAuthor']}
                         label="Tác giả trích dẫn"
@@ -378,7 +378,7 @@ export default function AdminAboutPage() {
                   </span>
                 ),
                 children: (
-                  <div className="p-8 max-h-[calc(100vh-270px)] overflow-y-auto">
+                  <div className="pt-4 pb-2">
                     <Form.Item
                       name={[prefix,'thanhTuu', 'heading']}
                       label="Tiêu đề chính"
@@ -402,9 +402,9 @@ export default function AdminAboutPage() {
                             {fields.map((field) => (
                               <div
                                 key={field.key}
-                                className="p-4 border border-gray-100 rounded-2xl bg-gray-50/40 flex items-start gap-3"
+                                className="p-4 border border-gray-100 rounded-2xl bg-gray-50/40 flex flex-wrap sm:flex-nowrap items-start gap-3"
                               >
-                                <div className="w-40 shrink-0">
+                                <div className="w-full sm:w-40 shrink-0">
                                   <Form.Item
                                     name={[field.name, 'url']}
                                     label="Ảnh"
@@ -470,7 +470,7 @@ export default function AdminAboutPage() {
                   </span>
                 ),
                 children: (
-                  <div className="p-8 max-h-[calc(100vh-270px)] overflow-y-auto">
+                  <div className="pt-4 pb-2">
                     <Form.Item
                       name={[prefix,'coSo', 'title']}
                       label="Tiêu đề"
@@ -506,12 +506,12 @@ export default function AdminAboutPage() {
                             {fields.map((field) => (
                               <div
                                 key={field.key}
-                                className="p-4 border border-gray-100 rounded-2xl bg-gray-50/40 flex items-start gap-3"
+                                className="p-4 border border-gray-100 rounded-2xl bg-gray-50/40 flex flex-wrap sm:flex-nowrap items-start gap-3"
                               >
                                 <Form.Item
                                   name={[field.name, 'number']}
                                   label="Số"
-                                  className="!mb-2 w-40"
+                                  className="!mb-2 w-full sm:w-40"
                                 >
                                   <Input size="large" className={inputCls} />
                                 </Form.Item>
@@ -558,7 +558,7 @@ export default function AdminAboutPage() {
                   </span>
                 ),
                 children: (
-                  <div className="p-8 max-h-[calc(100vh-270px)] overflow-y-auto">
+                  <div className="pt-4 pb-2">
                     <Form.Item
                       name={[prefix,'coCau', 'title']}
                       label="Tiêu đề"

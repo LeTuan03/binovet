@@ -94,7 +94,7 @@ function AdminCatalogueContent() {
       title: 'Tên tài liệu',
       dataIndex: 'title',
       key: 'title',
-      render: (text: string) => <div className="font-bold text-biotechvet-dark text-sm">{text}</div>,
+      render: (text: string) => <div className="font-bold text-binovet-dark text-sm">{text}</div>,
     },
     {
       title: 'Loại',
@@ -283,7 +283,7 @@ function AdminCatalogueContent() {
         ]}
       />
 
-      <div className="bg-white overflow-hidden shadow-xl shadow-gray-200/50 border border-gray-100" style={{ borderRadius: '3px 3px 32px 32px' }}>
+      <div className="bg-white overflow-hidden shadow-lg shadow-gray-200/50 border border-gray-100 rounded-2xl">
         <Table
           size="small"
           sticky
@@ -307,7 +307,7 @@ function AdminCatalogueContent() {
             <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary">
               {editingItem ? <EditOutlined /> : <PlusOutlined />}
             </div>
-            <span className="text-2xl font-black uppercase italic tracking-tighter text-biotechvet-dark">
+            <span className="text-2xl font-semibold tracking-tight text-binovet-dark">
               {editingItem ? 'Cập nhật catalogue' : 'Thêm catalogue mới'}
             </span>
           </div>

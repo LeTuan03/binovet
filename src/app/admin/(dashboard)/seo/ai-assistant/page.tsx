@@ -399,8 +399,8 @@ export default function GeminiAiStudioPage() {
               ),
               children: (
                 <div className="space-y-6 pt-2">
-                  <Row gutter={16} align="bottom">
-                    <Col xs={24} md={10}>
+                  <Row gutter={[16, 16]} align="bottom">
+                    <Col xs={24} md={12} lg={9}>
                       <div className="text-xs font-semibold mb-1.5">Từ khóa hạt giống / Chủ đề</div>
                       <Input
                         size="large"
@@ -410,7 +410,7 @@ export default function GeminiAiStudioPage() {
                         onPressEnter={handleResearch}
                       />
                     </Col>
-                    <Col xs={24} md={7}>
+                    <Col xs={24} md={12} lg={6}>
                       <div className="text-xs font-semibold mb-1.5">Đối tượng độc giả</div>
                       <Input
                         size="large"
@@ -418,7 +418,7 @@ export default function GeminiAiStudioPage() {
                         onChange={(e) => setTargetAudience(e.target.value)}
                       />
                     </Col>
-                    <Col xs={12} md={3}>
+                    <Col xs={12} md={8} lg={4}>
                       <div className="text-xs font-semibold mb-1.5">Ngôn ngữ</div>
                       <Select
                         size="large"
@@ -431,7 +431,7 @@ export default function GeminiAiStudioPage() {
                         ]}
                       />
                     </Col>
-                    <Col xs={12} md={4}>
+                    <Col xs={12} md={16} lg={5}>
                       <Button
                         type="primary"
                         size="large"
@@ -626,7 +626,7 @@ export default function GeminiAiStudioPage() {
                         showIcon
                         message="Bạn có thể chỉnh sửa toàn bộ nội dung AI bên dưới trước khi lưu bản nháp hoặc xuất bản!"
                         action={
-                          <Space>
+                          <Space wrap>
                             <Button size="small" icon={<SaveOutlined />} onClick={() => handleSaveGeneratedArticle(true)}>
                               Lưu bản nháp
                             </Button>
@@ -743,7 +743,7 @@ export default function GeminiAiStudioPage() {
               ),
               children: (
                 <div className="space-y-6 pt-2">
-                  <Row gutter={16} align="bottom">
+                  <Row gutter={[16, 12]} align="bottom">
                     <Col xs={24} md={10}>
                       <div className="text-xs font-semibold mb-1.5">Chọn bài viết hiện có</div>
                       <Select
@@ -760,7 +760,7 @@ export default function GeminiAiStudioPage() {
                         }))}
                       />
                     </Col>
-                    <Col xs={12} md={6}>
+                    <Col xs={24} sm={12} md={6}>
                       <div className="text-xs font-semibold mb-1.5">Chế độ xử lý AI</div>
                       <Select
                         size="large"
@@ -774,21 +774,20 @@ export default function GeminiAiStudioPage() {
                         ]}
                       />
                     </Col>
-                    <Col xs={12} md={8}>
-                      <Space className="w-full">
-                        <Button
-                          type="primary"
-                          size="large"
-                          icon={<RobotOutlined />}
-                          loading={optLoading}
-                          onClick={handleRunOptimizeExisting}
-                          disabled={!optArticleFull}
-                        >
-                          Chạy AI tối ưu &amp; phân tích
-                        </Button>
-                      </Space>
+                    <Col xs={24} sm={12} md={8}>
+                      <Button
+                        type="primary"
+                        size="large"
+                        block
+                        icon={<RobotOutlined />}
+                        loading={optLoading}
+                        onClick={handleRunOptimizeExisting}
+                        disabled={!optArticleFull}
+                      >
+                        Chạy AI tối ưu &amp; phân tích
+                      </Button>
                     </Col>
-                    <Col span={24} className="mt-3">
+                    <Col span={24}>
                       <Input
                         placeholder="Ghi chú thêm cho AI (VD: nhấn mạnh ưu điểm dây chuyền GMP-WHO của BINOVET...)"
                         value={optInstructions}

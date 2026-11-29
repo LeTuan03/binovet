@@ -350,7 +350,9 @@ function AdminMediaGalleryPageContent() {
                         >
                           <div className="flex flex-col sm:flex-row h-full">
                             <div className="w-full sm:w-56 h-48 bg-binovet-dark shrink-0 flex items-center justify-center relative overflow-hidden group">
-                              <img src={vid.thumbnail || null} className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 group-hover:scale-110 ${vid.status === 'hidden' ? 'opacity-20 grayscale' : 'opacity-60'}`} />
+                              {vid.thumbnail && (
+                                <img src={vid.thumbnail} alt={vid.title} className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 group-hover:scale-110 ${vid.status === 'hidden' ? 'opacity-20 grayscale' : 'opacity-60'}`} />
+                              )}
                               <div className="relative z-10 w-16 h-16 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white text-3xl group-hover:scale-110 group-hover:bg-primary transition-all shadow-xl">
                                 <PlayCircleOutlined />
                               </div>
@@ -365,7 +367,7 @@ function AdminMediaGalleryPageContent() {
                                 </div>
                               )}
                             </div>
-                            <div className="flex flex-1 flex-col justify-between p-6">
+                            <div className="flex flex-1 min-w-0 flex-col justify-between p-6">
                               <div>
                                 <div className="flex justify-between items-start gap-4 mb-4">
                                   <h4 className={`font-semibold text-binovet-dark text-lg leading-tight ${vid.status === 'hidden' ? 'text-gray-400' : ''}`}>{vid.title}</h4>
@@ -375,16 +377,16 @@ function AdminMediaGalleryPageContent() {
                                   {vid.url}
                                 </code>
                               </div>
-                              <div className="flex items-center justify-between pt-4 border-t border-gray-50">
-                                <Space>
+                              <div className="flex items-center justify-between flex-wrap gap-2 pt-4 border-t border-gray-50">
+                                <Space size={6}>
                                   <Tooltip title="Xem thử">
-                                    <Button size="small" icon={<EyeOutlined />} onClick={() => handleVideoPreview(vid.url)} className="rounded-xl border-gray-200 h-9 px-4 text-xs font-bold" />
+                                    <Button size="small" icon={<EyeOutlined />} onClick={() => handleVideoPreview(vid.url)} className="rounded-xl border-gray-200 h-8 px-3 text-xs font-bold" />
                                   </Tooltip>
                                   <Tooltip title="Chỉnh sửa">
-                                    <Button size="small" icon={<EditOutlined />} onClick={() => handleEdit(vid)} className="rounded-xl border-gray-200 h-9 px-4 text-xs font-bold text-blue-500" />
+                                    <Button size="small" icon={<EditOutlined />} onClick={() => handleEdit(vid)} className="rounded-xl border-gray-200 h-8 px-3 text-xs font-bold text-blue-500" />
                                   </Tooltip>
                                   <Tooltip title="Xóa">
-                                    <Button size="small" danger icon={<DeleteOutlined />} onClick={() => handleDeleteVideo(vid.id)} className="rounded-xl border-gray-200 h-9 px-4 text-xs font-bold" />
+                                    <Button size="small" danger icon={<DeleteOutlined />} onClick={() => handleDeleteVideo(vid.id)} className="rounded-xl border-gray-200 h-8 px-3 text-xs font-bold" />
                                   </Tooltip>
                                 </Space>
                                 <div className="flex items-center gap-2">

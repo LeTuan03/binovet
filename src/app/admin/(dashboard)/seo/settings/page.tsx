@@ -494,33 +494,35 @@ export default function AiSettingsPage() {
         </Col>
 
         <Col xs={24} lg={9}>
-          <Card title="Hướng dẫn lấy Key miễn phí nhanh" className="rounded-2xl border-[#eef1f5] h-full space-y-4">
-            <Alert
-              type="info"
-              showIcon
-              message="1. Groq (Khuyên dùng làm AI chính)"
-              description={
-                <div className="text-xs space-y-1 mt-1">
-                  <div>• Truy cập <code>https://console.groq.com/keys</code> → đăng nhập Google/GitHub.</div>
-                  <div>• Bấm <strong>Create API Key</strong> (bắt đầu bằng <code>gsk_...</code>).</div>
-                  <div>• Dán vào tab <strong>Groq</strong>, chọn <code>openai/gpt-oss-120b</code> hoặc <code>qwen/qwen3.8-27b</code> → bấm <strong>Lưu</strong> &amp; <strong>Test Groq Key</strong>.</div>
-                </div>
-              }
-              className="rounded-xl mb-4"
-            />
-            <Alert
-              type="success"
-              showIcon
-              message="2. OpenRouter (Khuyên dùng làm AI phụ / dự phòng)"
-              description={
-                <div className="text-xs space-y-1 mt-1">
-                  <div>• Truy cập <code>https://openrouter.ai/settings/keys</code> → tạo key (<code>sk-or-v1-...</code>).</div>
-                  <div>• Dán vào tab <strong>OpenRouter</strong>, để mặc định model <code>openrouter/free</code> (hoặc chọn model <code>:free</code> bất kỳ).</div>
-                  <div>• Khi bật <strong>Tự chuyển dự phòng</strong>, nếu Groq hết hạn mức trong ngày, hệ thống sẽ tự chuyển sang OpenRouter.</div>
-                </div>
-              }
-              className="rounded-xl"
-            />
+          <Card title="Hướng dẫn lấy Key miễn phí nhanh" className="rounded-2xl border-[#eef1f5] h-full">
+            <div className="space-y-4">
+              <Alert
+                type="info"
+                showIcon
+                message="1. Groq (Khuyên dùng làm AI chính)"
+                description={
+                  <div className="text-xs space-y-1 mt-1">
+                    <div>• Truy cập <code className="break-all">https://console.groq.com/keys</code> → đăng nhập Google/GitHub.</div>
+                    <div>• Bấm <strong>Create API Key</strong> (bắt đầu bằng <code>gsk_...</code>).</div>
+                    <div>• Dán vào tab <strong>Groq</strong>, chọn <code>openai/gpt-oss-120b</code> hoặc <code>qwen/qwen3.8-27b</code> → bấm <strong>Lưu</strong> &amp; <strong>Test Groq Key</strong>.</div>
+                  </div>
+                }
+                className="rounded-xl"
+              />
+              <Alert
+                type="success"
+                showIcon
+                message="2. OpenRouter (Khuyên dùng làm AI phụ / dự phòng)"
+                description={
+                  <div className="text-xs space-y-1 mt-1">
+                    <div>• Truy cập <code className="break-all">https://openrouter.ai/settings/keys</code> → tạo key (<code>sk-or-v1-...</code>).</div>
+                    <div>• Dán vào tab <strong>OpenRouter</strong>, để mặc định model <code>openrouter/free</code> (hoặc chọn model <code>:free</code> bất kỳ).</div>
+                    <div>• Khi bật <strong>Tự chuyển dự phòng</strong>, nếu Groq hết hạn mức trong ngày, hệ thống sẽ tự chuyển sang OpenRouter.</div>
+                  </div>
+                }
+                className="rounded-xl"
+              />
+            </div>
           </Card>
         </Col>
       </Row>

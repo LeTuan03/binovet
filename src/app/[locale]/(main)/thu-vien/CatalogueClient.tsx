@@ -101,7 +101,7 @@ export default function DocumentList({
               </div>
 
               <div className="flex-1 text-center md:text-left">
-                <h4 className="text-xl font-black text-biotechvet-dark mb-1">
+                <h4 className="text-xl font-black text-binovet-dark mb-1">
                   {isEn ? doc.titleEn : doc.title}
                 </h4>
                 <p className="text-xs text-gray-400 font-bold uppercase tracking-widest flex items-center justify-center md:justify-start gap-3">
@@ -118,7 +118,7 @@ export default function DocumentList({
                     }
                     setSelectedPdf(doc.link);
                   }}
-                  className="flex items-center justify-center flex-1 md:flex-initial gap-2 bg-biotechvet-alt text-primary font-black py-3 px-6 rounded-full text-xs uppercase tracking-widest hover:bg-primary hover:text-white transition-all"
+                  className="flex items-center justify-center flex-1 md:flex-initial gap-2 bg-binovet-alt text-primary font-black py-3 px-6 rounded-full text-xs uppercase tracking-widest hover:bg-primary hover:text-white transition-all"
                 >
                   <Eye size={16} /> {isEn ? 'View' : 'Xem'}
                 </button>
