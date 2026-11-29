@@ -90,7 +90,7 @@ export default function SeoOverviewPage() {
   return (
     <div className="space-y-6 pb-8">
       <AdminPageHeader
-        title="Tổng quan Phân hệ SEO & Gemini AI"
+        title="Tổng quan Phân hệ SEO"
         breadcrumbItems={[{ title: 'SEO & AI', href: '/admin/seo' }, { title: 'Tổng quan' }]}
         extra={
           <div className="flex gap-2 flex-wrap">

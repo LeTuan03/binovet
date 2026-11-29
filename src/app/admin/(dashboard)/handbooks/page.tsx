@@ -4,7 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { Table, Button, Space, Modal, Form, Input, Select, Tag, Tooltip, Row, Col, Divider, Breadcrumb, DatePicker, Switch, Checkbox, App, Tabs } from 'antd';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import AdminTableFilterBar from '@/components/admin/AdminTableFilterBar';
-import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined, FileImageOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined, FileImageOutlined, RobotOutlined } from '@ant-design/icons';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 // import { articles, animalTags } from '@/lib/data'; // Removed static imports
 import CKEditor from '@/components/admin/CKEditor';
@@ -14,6 +14,8 @@ import 'dayjs/locale/vi';
 import { adminFetch } from '@/lib/api';
 import { Article, ArticleSummary } from '@/types';
 import { useAdminLoading } from '@/lib/AdminLoadingContext';
+import { generateArticleFromTitleApi } from '@/lib/seo-ai-client';
+import { slugifyVietnamese, stripHtmlToText } from '@/lib/seo-analyzer';
 
 function HandbookManagementContent() {
   const { message: msg, modal } = App.useApp();
@@ -31,6 +33,9 @@ function HandbookManagementContent() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [form] = Form.useForm();
   const [editingId, setEditingId] = useState<bigint | null>(null);
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [autoGenFromTitle, setAutoGenFromTitle] = useState(true);
+  const lastAutoGenTitleRef = React.useRef('');
 
   // Load data from API
   const fetchData = React.useCallback(async () => {
@@ -105,11 +110,53 @@ function HandbookManagementContent() {
       }
     } else {
       setEditingId(null);
+      lastAutoGenTitleRef.current = '';
       form.resetFields();
       form.setFieldsValue({
         publishDate: dayjs(),
       });
       setIsModalOpen(true);
+    }
+  };
+
+  const handleAiGenerateContent = async (
+    titleOverride?: string,
+    opts?: { silent?: boolean; forceOverwrite?: boolean }
+  ) => {
+    const targetTitle = (titleOverride ?? form.getFieldValue('title') ?? '').trim();
+    if (!targetTitle) {
+      if (!opts?.silent) msg.warning('Vui lòng nhập tiêu đề bài viết trước');
+      return;
+    }
+
+    lastAutoGenTitleRef.current = targetTitle;
+    setAiGenerating(true);
+    if (!opts?.silent) {
+      msg.loading({ content: 'AI đang tạo nội dung chi tiết từ tiêu đề...', key: 'hb_ai_gen', duration: 0 });
+    }
+    try {
+      const draft = await generateArticleFromTitleApi({
+        title: targetTitle,
+        category: 'cam-nang',
+        wordCount: 1200,
+        language: 'vi',
+      });
+      const currentExcerpt = String(form.getFieldValue('excerpt') || '').trim();
+      const currentContent = stripHtmlToText(String(form.getFieldValue('content') || ''));
+
+      form.setFieldsValue({
+        excerpt: opts?.forceOverwrite || !currentExcerpt ? draft.excerpt : currentExcerpt,
+        content: opts?.forceOverwrite || !currentContent ? draft.content : form.getFieldValue('content'),
+      });
+      msg.success({ content: 'AI đã tạo xong nội dung bài viết!', key: 'hb_ai_gen' });
+    } catch (e: any) {
+      if (opts?.silent) {
+        msg.info({ content: e?.message || 'Không thể tự tạo nội dung AI', key: 'hb_ai_gen' });
+      } else {
+        msg.error({ content: e?.message || 'Lỗi tạo nội dung bằng AI', key: 'hb_ai_gen' });
+      }
+    } finally {
+      setAiGenerating(false);
     }
   };
 
@@ -132,7 +179,7 @@ function HandbookManagementContent() {
             action,
             data: {
               ...formattedValues,
-              slug: values.slug || values.title.toLowerCase().replaceAll(' ', '-').replaceAll(/[^\w-]/g, ''),
+              slug: values.slug || slugifyVietnamese(values.title || ''),
             },
             id: editingId?.toString()
           }),
@@ -400,16 +447,76 @@ function HandbookManagementContent() {
                 forceRender: true,
                 children: (
                   <>
-                    <Form.Item name="title" label="Tiêu đề bài viết" rules={[{ required: true, message: 'Vui lòng nhập tiêu đề' }]}>
-                      <Input placeholder="Tiêu đề bắt mắt..." className="rounded-xl py-3 px-4 font-bold text-lg" />
+                    <Form.Item
+                      name="title"
+                      label={
+                        <div className="flex items-center justify-between gap-2 w-full flex-wrap">
+                          <span>Tiêu đề bài viết</span>
+                          <Space size={8}>
+                            {!editingId && (
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-normal text-gray-500">
+                                <Switch
+                                  size="small"
+                                  checked={autoGenFromTitle}
+                                  onChange={setAutoGenFromTitle}
+                                />
+                                Tự gen AI khi nhập xong tiêu đề
+                              </span>
+                            )}
+                            <Button
+                              size="small"
+                              type="primary"
+                              ghost
+                              icon={<RobotOutlined />}
+                              loading={aiGenerating}
+                              onClick={() => handleAiGenerateContent(undefined, { forceOverwrite: true })}
+                            >
+                              AI viết nội dung từ tiêu đề
+                            </Button>
+                          </Space>
+                        </div>
+                      }
+                      rules={[{ required: true, message: 'Vui lòng nhập tiêu đề' }]}
+                    >
+                      <Input
+                        placeholder="Tiêu đề bắt mắt..."
+                        className="rounded-xl py-3 px-4 font-bold text-lg"
+                        onBlur={(e) => {
+                          const val = e.target.value.trim();
+                          const related = e.relatedTarget as HTMLElement | null;
+                          if (related?.closest('button[type="button"], .ant-btn')) return;
+                          if (
+                            !editingId &&
+                            autoGenFromTitle &&
+                            !aiGenerating &&
+                            val.length >= 8 &&
+                            !stripHtmlToText(form.getFieldValue('content') || '') &&
+                            lastAutoGenTitleRef.current !== val
+                          ) {
+                            handleAiGenerateContent(val, { silent: true });
+                          }
+                        }}
+                      />
                     </Form.Item>
 
                     <Form.Item name="excerpt" label="Tóm tắt ngắn (Excerpt)">
                       <Input.TextArea autoSize={{ minRows: 4, maxRows: 10 }} className="rounded-xl p-4 font-medium" placeholder="Viết mô tả ngắn để thu hút người đọc..." />
                     </Form.Item>
 
-                    <Form.Item name="content" label="Nội dung chuyên sâu (Tối ưu SEO - CKEditor)">
-                      <CKEditor placeholder="Bắt đầu viết nội dung chuyên sâu..." />
+                    <Form.Item
+                      name="content"
+                      label={
+                        <div className="flex items-center justify-between gap-2 w-full">
+                          <span>Nội dung chuyên sâu (Tối ưu SEO - CKEditor)</span>
+                          {aiGenerating && (
+                            <span className="text-xs text-[#0a4d8c] font-medium">
+                              AI đang viết nội dung chi tiết...
+                            </span>
+                          )}
+                        </div>
+                      }
+                    >
+                      <CKEditor placeholder="Nhập tiêu đề ở trên để AI tự gen hoặc bắt đầu viết nội dung chuyên sâu..." />
                     </Form.Item>
                   </>
                 ),

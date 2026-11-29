@@ -27,8 +27,10 @@ import {
   extractFilename,
   isSeoFriendlyFilename,
   slugifyVietnamese,
+  stripHtmlToText,
   updateContentImageAttributes,
 } from '@/lib/seo-analyzer';
+import { generateArticleFromTitleApi } from '@/lib/seo-ai-client';
 import { ContentImageMeta, EntitySeoData, FaqItem } from '@/types/seo';
 
 function SeoArticlesContent() {
@@ -51,6 +53,9 @@ function SeoArticlesContent() {
   const [inlineImages, setInlineImages] = useState<ContentImageMeta[]>([]);
 
   const [aiBusy, setAiBusy] = useState(false);
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+  const [autoGenFromTitle, setAutoGenFromTitle] = useState(true);
+  const lastAutoGenTitleRef = React.useRef('');
   const [aiRewriteModal, setAiRewriteModal] = useState<{
     title: string;
     excerpt: string;
@@ -148,6 +153,8 @@ function SeoArticlesContent() {
   const openEditorForNew = useCallback(() => {
     setEditingId(null);
     setAiAnalysisResult(null);
+    setSlugManuallyEdited(false);
+    lastAutoGenTitleRef.current = '';
     form.resetFields();
     form.setFieldsValue({
       category: 'cam-nang',
@@ -168,6 +175,8 @@ function SeoArticlesContent() {
     async (id: string) => {
       setGlobalLoading(true);
       setAiAnalysisResult(null);
+      setSlugManuallyEdited(true);
+      lastAutoGenTitleRef.current = '';
       try {
         const res = await adminFetch(`/api/admin/seo/entities?type=article&id=${id}`);
         if (!res.ok) throw new Error('Không thể tải chi tiết bài viết');
@@ -382,7 +391,88 @@ function SeoArticlesContent() {
     }
   };
 
+  const handleAiGenerateFromTitle = async (
+    titleOverride?: string,
+    opts?: { silent?: boolean; forceOverwrite?: boolean }
+  ) => {
+    const targetTitle = (titleOverride ?? form.getFieldValue('title') ?? '').trim();
+    if (!targetTitle) {
+      if (!opts?.silent) message.warning('Vui lòng nhập tiêu đề bài viết trước');
+      return;
+    }
+
+    lastAutoGenTitleRef.current = targetTitle;
+    setAiBusy(true);
+    if (!opts?.silent) {
+      message.loading({ content: 'AI đang viết nội dung chi tiết & tối ưu SEO từ tiêu đề...', key: 'ai_gen_title', duration: 0 });
+    }
+    try {
+      const currentSeo = form.getFieldValue('seoData') || {};
+      const draft = await generateArticleFromTitleApi({
+        title: targetTitle,
+        category: form.getFieldValue('category') || 'cam-nang',
+        focusKeyword: currentSeo.focusKeyword || '',
+        secondaryKeywords: form.getFieldValue('secondaryKeywordsText') || '',
+        wordCount: 1200,
+        language: 'vi',
+      });
+
+      const currentExcerpt = String(form.getFieldValue('excerpt') || '').trim();
+      const currentContent = stripHtmlToText(String(form.getFieldValue('content') || ''));
+      const currentSlug = String(form.getFieldValue('slug') || '').trim();
+
+      form.setFieldsValue({
+        slug: !slugManuallyEdited || !currentSlug ? draft.slug : currentSlug,
+        excerpt: opts?.forceOverwrite || !currentExcerpt ? draft.excerpt : currentExcerpt,
+        content: opts?.forceOverwrite || !currentContent ? draft.content : form.getFieldValue('content'),
+        secondaryKeywordsText:
+          form.getFieldValue('secondaryKeywordsText') || draft.secondaryKeywords.join(', '),
+        seoData: {
+          ...currentSeo,
+          focusKeyword: currentSeo.focusKeyword || draft.focusKeyword,
+          keywords:
+            currentSeo.keywords ||
+            [draft.focusKeyword, ...draft.secondaryKeywords].filter(Boolean).join(', '),
+          metaTitle: currentSeo.metaTitle || draft.metaTitle,
+          metaDescription: currentSeo.metaDescription || draft.metaDescription,
+          ogTitle: currentSeo.ogTitle || draft.metaTitle,
+          ogDescription: currentSeo.ogDescription || draft.metaDescription,
+          thumbnailAlt: currentSeo.thumbnailAlt || draft.thumbnailAlt,
+          thumbnailFilename: currentSeo.thumbnailFilename || draft.thumbnailFilename,
+          thumbnailDescription: currentSeo.thumbnailDescription || draft.thumbnailDescription,
+          faqItems:
+            Array.isArray(currentSeo.faqItems) && currentSeo.faqItems.length > 0
+              ? currentSeo.faqItems
+              : draft.faqItems,
+        },
+      });
+
+      message.success({
+        content: 'AI đã tự tạo xong Nội dung chi tiết, Mô tả ngắn & Meta SEO từ tiêu đề!',
+        key: 'ai_gen_title',
+      });
+    } catch (e: any) {
+      if (opts?.silent) {
+        message.info({ content: e?.message || 'Không thể tự tạo nội dung AI', key: 'ai_gen_title' });
+      } else {
+        message.error({ content: e?.message || 'Lỗi tạo nội dung từ tiêu đề bằng AI', key: 'ai_gen_title' });
+      }
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   const handleAiRewrite = async (mode: 'rewrite' | 'expand' | 'optimize' | 'translate_en') => {
+    const currentText = stripHtmlToText(watchContent);
+    if (!currentText && mode !== 'translate_en') {
+      if (!watchTitle.trim()) {
+        message.warning('Vui lòng nhập tiêu đề hoặc nội dung bài viết trước');
+        return;
+      }
+      await handleAiGenerateFromTitle(watchTitle, { forceOverwrite: true });
+      return;
+    }
+
     setAiBusy(true);
     try {
       const res = await adminFetch('/api/admin/seo/ai', {
@@ -526,15 +616,60 @@ function SeoArticlesContent() {
                         <div className="space-y-2">
                           <Form.Item
                             name="title"
-                            label="Tiêu đề bài viết (H1)"
+                            label={
+                              <div className="flex items-center justify-between gap-2 w-full flex-wrap">
+                                <span>Tiêu đề bài viết (H1)</span>
+                                <Space size={8}>
+                                  {!editingId && (
+                                    <span className="inline-flex items-center gap-1.5 text-[11px] font-normal text-[#64748b]">
+                                      <Switch
+                                        size="small"
+                                        checked={autoGenFromTitle}
+                                        onChange={setAutoGenFromTitle}
+                                      />
+                                      Tự viết nội dung AI khi nhập xong tiêu đề
+                                    </span>
+                                  )}
+                                  <Button
+                                    size="small"
+                                    type="primary"
+                                    ghost
+                                    icon={<RobotOutlined />}
+                                    loading={aiBusy}
+                                    onClick={() =>
+                                      handleAiGenerateFromTitle(undefined, { forceOverwrite: true })
+                                    }
+                                  >
+                                    AI viết bài từ tiêu đề
+                                  </Button>
+                                </Space>
+                              </div>
+                            }
                             rules={[{ required: true, message: 'Vui lòng nhập tiêu đề bài viết' }]}
                           >
                             <Input
                               placeholder="Nhập tiêu đề thu hút & chứa từ khóa chính..."
                               className="font-semibold"
                               onChange={(e) => {
-                                if (!editingId && !form.getFieldValue('slug')) {
+                                if (!editingId && !slugManuallyEdited) {
                                   form.setFieldValue('slug', slugifyVietnamese(e.target.value));
+                                }
+                              }}
+                              onBlur={(e) => {
+                                const val = e.target.value.trim();
+                                const related = e.relatedTarget as HTMLElement | null;
+                                if (related?.closest('button[type="button"], .ant-btn')) {
+                                  return;
+                                }
+                                if (
+                                  !editingId &&
+                                  autoGenFromTitle &&
+                                  !aiBusy &&
+                                  val.length >= 8 &&
+                                  !stripHtmlToText(form.getFieldValue('content') || '') &&
+                                  lastAutoGenTitleRef.current !== val
+                                ) {
+                                  handleAiGenerateFromTitle(val, { silent: true });
                                 }
                               }}
                             />
@@ -547,10 +682,14 @@ function SeoArticlesContent() {
                           >
                             <Input
                               addonBefore="/bai-viet/"
+                              onChange={() => setSlugManuallyEdited(true)}
                               addonAfter={
                                 <span
                                   className="cursor-pointer text-xs text-[#0a4d8c] font-semibold"
-                                  onClick={() => form.setFieldValue('slug', slugifyVietnamese(watchTitle))}
+                                  onClick={() => {
+                                    setSlugManuallyEdited(false);
+                                    form.setFieldValue('slug', slugifyVietnamese(watchTitle));
+                                  }}
                                 >
                                   Tạo từ tiêu đề
                                 </span>
@@ -562,8 +701,20 @@ function SeoArticlesContent() {
                             <Input.TextArea rows={3} placeholder="Tóm tắt ngắn gọn nội dung chính của bài viết..." />
                           </Form.Item>
 
-                          <Form.Item name="content" label="Nội dung chi tiết (H2, H3, HTML chuẩn SEO)">
-                            <CKEditor placeholder="Bắt đầu viết bài chuẩn SEO..." />
+                          <Form.Item
+                            name="content"
+                            label={
+                              <div className="flex items-center justify-between gap-2 w-full">
+                                <span>Nội dung chi tiết (H2, H3, HTML chuẩn SEO)</span>
+                                {aiBusy && (
+                                  <span className="text-xs text-[#0a4d8c] font-medium">
+                                    AI đang tạo nội dung chi tiết...
+                                  </span>
+                                )}
+                              </div>
+                            }
+                          >
+                            <CKEditor placeholder="Nhập tiêu đề ở trên để AI tự viết hoặc bắt đầu soạn bài chuẩn SEO..." />
                           </Form.Item>
                         </div>
                       ),
@@ -894,6 +1045,16 @@ function SeoArticlesContent() {
                   className="rounded-2xl border-[#eef1f5]"
                 >
                   <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      size="small"
+                      type="primary"
+                      loading={aiBusy}
+                      icon={<RobotOutlined />}
+                      onClick={() => handleAiGenerateFromTitle(undefined, { forceOverwrite: true })}
+                      className="col-span-2"
+                    >
+                      AI viết nội dung chi tiết từ tiêu đề
+                    </Button>
                     <Button
                       size="small"
                       loading={aiBusy}

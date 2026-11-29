@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { Table, Button, Space, Tag, Input, Modal, Form, Switch, Checkbox, Tooltip, Row, Col, App, DatePicker, Tabs } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined, FileTextOutlined, CheckCircleOutlined, FormOutlined, StarOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, FileTextOutlined, CheckCircleOutlined, FormOutlined, StarOutlined, RobotOutlined } from '@ant-design/icons';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import AdminStatCard from '@/components/admin/AdminStatCard';
 import AdminTableFilterBar from '@/components/admin/AdminTableFilterBar';
@@ -15,6 +15,8 @@ import { Article, ArticleSummary } from '@/types';
 import CKEditor from '@/components/admin/CKEditor';
 import ImageUpload from '@/components/admin/ImageUpload';
 import { useAdminLoading } from '@/lib/AdminLoadingContext';
+import { generateArticleFromTitleApi } from '@/lib/seo-ai-client';
+import { slugifyVietnamese, stripHtmlToText } from '@/lib/seo-analyzer';
 
 function AdminNewsPageContent() {
   const { modal, message } = App.useApp();
@@ -32,6 +34,9 @@ function AdminNewsPageContent() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingNews, setEditingNews] = useState<ArticleSummary | null>(null);
   const [form] = Form.useForm();
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [autoGenFromTitle, setAutoGenFromTitle] = useState(true);
+  const lastAutoGenTitleRef = React.useRef('');
 
   // Load data from API
   const fetchData = React.useCallback(async () => {
@@ -234,11 +239,53 @@ function AdminNewsPageContent() {
 
   const handleAdd = () => {
     setEditingNews(null);
+    lastAutoGenTitleRef.current = '';
     form.resetFields();
     form.setFieldsValue({
       publishDate: dayjs(),
     });
     setIsModalOpen(true);
+  };
+
+  const handleAiGenerateContent = async (
+    titleOverride?: string,
+    opts?: { silent?: boolean; forceOverwrite?: boolean }
+  ) => {
+    const targetTitle = (titleOverride ?? form.getFieldValue('title') ?? '').trim();
+    if (!targetTitle) {
+      if (!opts?.silent) message.warning('Vui lòng nhập tiêu đề bài viết trước');
+      return;
+    }
+
+    lastAutoGenTitleRef.current = targetTitle;
+    setAiGenerating(true);
+    if (!opts?.silent) {
+      message.loading({ content: 'AI đang tạo nội dung chi tiết từ tiêu đề...', key: 'news_ai_gen', duration: 0 });
+    }
+    try {
+      const draft = await generateArticleFromTitleApi({
+        title: targetTitle,
+        category: form.getFieldValue('category') || 'tin-nganh',
+        wordCount: 1200,
+        language: 'vi',
+      });
+      const currentExcerpt = String(form.getFieldValue('excerpt') || '').trim();
+      const currentContent = stripHtmlToText(String(form.getFieldValue('content') || ''));
+
+      form.setFieldsValue({
+        excerpt: opts?.forceOverwrite || !currentExcerpt ? draft.excerpt : currentExcerpt,
+        content: opts?.forceOverwrite || !currentContent ? draft.content : form.getFieldValue('content'),
+      });
+      message.success({ content: 'AI đã tạo xong Nội dung chi tiết!', key: 'news_ai_gen' });
+    } catch (e: any) {
+      if (opts?.silent) {
+        message.info({ content: e?.message || 'Không thể tự tạo nội dung AI', key: 'news_ai_gen' });
+      } else {
+        message.error({ content: e?.message || 'Lỗi tạo nội dung bằng AI', key: 'news_ai_gen' });
+      }
+    } finally {
+      setAiGenerating(false);
+    }
   };
 
   const handleModalOk = () => {
@@ -260,7 +307,7 @@ function AdminNewsPageContent() {
             action,
             data: {
               ...formattedValues,
-              slug: values.slug || values.title.toLowerCase().replaceAll(' ', '-').replaceAll(/[^\w-]/g, ''),
+              slug: values.slug || slugifyVietnamese(values.title || ''),
             },
             id: editingNews?.id.toString()
           }),
@@ -461,10 +508,54 @@ function AdminNewsPageContent() {
                   <>
                     <Form.Item
                       name="title"
-                      label="Tiêu đề bài viết"
+                      label={
+                        <div className="flex items-center justify-between gap-2 w-full flex-wrap">
+                          <span>Tiêu đề bài viết</span>
+                          <Space size={8}>
+                            {!editingNews && (
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-normal text-gray-500">
+                                <Switch
+                                  size="small"
+                                  checked={autoGenFromTitle}
+                                  onChange={setAutoGenFromTitle}
+                                />
+                                Tự gen AI khi nhập xong tiêu đề
+                              </span>
+                            )}
+                            <Button
+                              size="small"
+                              type="primary"
+                              ghost
+                              icon={<RobotOutlined />}
+                              loading={aiGenerating}
+                              onClick={() => handleAiGenerateContent(undefined, { forceOverwrite: true })}
+                            >
+                              AI viết nội dung từ tiêu đề
+                            </Button>
+                          </Space>
+                        </div>
+                      }
                       rules={[{ required: true, message: 'Vui lòng nhập tiêu đề' }]}
                     >
-                      <Input className="rounded-xl py-2 font-bold" placeholder="Nhập tiêu đề tin tức..." />
+                      <Input
+                        className="rounded-xl py-2 font-bold"
+                        placeholder="Nhập tiêu đề tin tức..."
+                        onBlur={(e) => {
+                          const val = e.target.value.trim();
+                          const related = e.relatedTarget as HTMLElement | null;
+                          if (related?.closest('button[type="button"], .ant-btn')) return;
+                          if (
+                            !editingNews &&
+                            autoGenFromTitle &&
+                            !aiGenerating &&
+                            val.length >= 8 &&
+                            !stripHtmlToText(form.getFieldValue('content') || '') &&
+                            lastAutoGenTitleRef.current !== val
+                          ) {
+                            handleAiGenerateContent(val, { silent: true });
+                          }
+                        }}
+                      />
                     </Form.Item>
 
                     <Form.Item
@@ -476,9 +567,18 @@ function AdminNewsPageContent() {
 
                     <Form.Item
                       name="content"
-                      label="Nội dung chi tiết"
+                      label={
+                        <div className="flex items-center justify-between gap-2 w-full">
+                          <span>Nội dung chi tiết</span>
+                          {aiGenerating && (
+                            <span className="text-xs text-[#0a4d8c] font-medium">
+                              AI đang viết nội dung chi tiết...
+                            </span>
+                          )}
+                        </div>
+                      }
                     >
-                      <CKEditor placeholder="Nhập nội dung chi tiết bài viết..." />
+                      <CKEditor placeholder="Nhập tiêu đề ở trên để AI tự gen hoặc nhập nội dung chi tiết bài viết..." />
                     </Form.Item>
                   </>
                 ),

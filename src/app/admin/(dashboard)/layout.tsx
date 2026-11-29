@@ -91,10 +91,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           credentials: 'same-origin',
           headers: sessionToken ? { 'x-admin-session': sessionToken } : {},
         });
+        if (!active) return;
 
         if (res.ok) {
           const data = await res.json();
-          if (active && data?.user) {
+          if (!active) return;
+          if (data?.user) {
             setCurrentUser(data.user);
             localStorage.setItem('admin_user', JSON.stringify(data.user));
             if (data.user.role === 'SEO' && pathname === '/admin') {
@@ -114,10 +116,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             name: 'Admin',
             role: 'SuperAdmin',
           };
-          if (active) {
-            setCurrentUser(fallbackUser);
-            setIsAuthChecking(false);
-          }
+          setCurrentUser(fallbackUser);
+          setIsAuthChecking(false);
           return;
         }
 
@@ -126,6 +126,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         localStorage.removeItem('admin_user');
         router.push('/admin/login');
       } catch {
+        if (!active) return;
         router.push('/admin/login');
       }
     };
@@ -611,11 +612,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       fontSize: 16,
                     }}
                   />
-                  {isSeoAccount && (
-                    <Tag color="orange" className="m-0 font-semibold">
-                      Phân hệ chuyên biệt SEO &amp; Gemini AI
-                    </Tag>
-                  )}
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>

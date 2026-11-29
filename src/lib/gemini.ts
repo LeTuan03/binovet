@@ -1,11 +1,17 @@
 import { seoService } from '@/services/seo.service';
 import { AiProvider } from '@/types/seo';
 
+export interface AiImageInput {
+  mimeType: string;
+  data: string; // base64
+}
+
 export interface AiCallOptions {
   prompt: string;
   systemInstruction?: string;
   temperature?: number;
   jsonMode?: boolean;
+  images?: AiImageInput[];
   overrideProvider?: AiProvider;
   overrideApiKey?: string;
   overrideModel?: string;
@@ -192,6 +198,7 @@ async function callGoogleGemini(params: {
   model: string;
   systemText: string;
   prompt: string;
+  images?: AiImageInput[];
   temperature?: number;
   jsonMode?: boolean;
 }): Promise<{ text: string; json?: any; model: string }> {
@@ -208,9 +215,21 @@ async function callGoogleGemini(params: {
     generationConfig.temperature = params.temperature;
   }
 
+  const parts: Array<Record<string, any>> = [{ text: params.prompt }];
+  if (params.images && params.images.length > 0) {
+    for (const img of params.images) {
+      parts.push({
+        inline_data: {
+          mime_type: img.mimeType,
+          data: img.data,
+        },
+      });
+    }
+  }
+
   const body: Record<string, any> = {
     system_instruction: { parts: [{ text: params.systemText }] },
-    contents: [{ role: 'user', parts: [{ text: params.prompt }] }],
+    contents: [{ role: 'user', parts }],
     ...(Object.keys(generationConfig).length > 0 ? { generationConfig } : {}),
   };
 
@@ -301,6 +320,7 @@ export async function callAi(
       model,
       systemText,
       prompt: options.prompt,
+      images: options.images,
       temperature: options.temperature,
       jsonMode: options.jsonMode,
     });

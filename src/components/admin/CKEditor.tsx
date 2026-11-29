@@ -150,6 +150,19 @@ export default function CKEditorWrapper({ value, onChange, placeholder }: CKEdit
     loadEditor();
   }, []);
 
+  useEffect(() => {
+    const editor = editorInstanceRef.current;
+    if (!editor) return;
+    const nextValue = value || '';
+    try {
+      if (editor.getData() !== nextValue) {
+        editor.setData(nextValue);
+      }
+    } catch {
+      // Ignore if editor is destroying/not ready
+    }
+  }, [value]);
+
   if (!editorLoaded || !CKEditorComponent || !EditorClass) {
     return (
       <div className="w-full h-[300px] bg-gray-50 rounded-2xl flex items-center justify-center border border-dashed border-gray-200 animate-pulse">

@@ -85,18 +85,56 @@ export async function POST(request: Request) {
       | 'delete_schedule';
 
     if (action === 'generate_now') {
-      const count = Math.max(1, Math.min(3, Number(body.count || 1)));
+      const sourceType = ['products', 'categories', 'mixed', 'custom'].includes(body.sourceType)
+        ? body.sourceType
+        : 'products';
+      const uploadedImages = Array.isArray(body.uploadedImages)
+        ? body.uploadedImages
+            .filter((img: any) => img && typeof img.url === 'string' && img.url.trim())
+            .map((img: any) => ({
+              url: String(img.url).trim(),
+              note: img.note ? String(img.note).trim() : undefined,
+            }))
+        : [];
+      const documents = Array.isArray(body.documents)
+        ? body.documents
+            .filter((d: any) => d && typeof d.content === 'string' && d.content.trim())
+            .map((d: any) => ({
+              name: String(d.name || 'Tài liệu').trim(),
+              content: String(d.content).trim(),
+            }))
+        : [];
+      const extraPrompt = String(body.extraPrompt || '').trim();
+      const referenceInfo = String(body.referenceInfo || '').trim();
+
+      if (
+        sourceType === 'custom' &&
+        !extraPrompt &&
+        !referenceInfo &&
+        documents.length === 0 &&
+        uploadedImages.length === 0
+      ) {
+        return NextResponse.json(
+          { error: 'Vui lòng nhập prompt, tải lên hình ảnh hoặc cung cấp tài liệu/thông tin liên quan.' },
+          { status: 400 }
+        );
+      }
+
+      const count = sourceType === 'mixed' ? Math.max(1, Math.min(3, Number(body.count || 1))) : 1;
       const created = [];
       for (let i = 0; i < count; i++) {
         const art = await generateArticleFromSystemData({
-          sourceType: body.sourceType || 'products',
+          sourceType,
           productId: body.productId ? String(body.productId) : undefined,
           categoryId: body.categoryId ? String(body.categoryId) : undefined,
           targetCategory: body.targetCategory || 'cam-nang',
           wordCount: Number(body.wordCount || 1200),
           language: body.language === 'en' ? 'en' : 'vi',
           saveAsDraft: body.saveAsDraft !== false,
-          extraPrompt: String(body.extraPrompt || ''),
+          extraPrompt,
+          uploadedImages,
+          documents,
+          referenceInfo,
           createdBy: auth.session.username,
         });
         created.push(art);

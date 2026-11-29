@@ -1,5 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import prisma from '@/lib/prisma';
-import { callAi } from '@/lib/gemini';
+import { AiImageInput, callAi } from '@/lib/gemini';
 import { analyzeArticleSeo, slugifyVietnamese } from '@/lib/seo-analyzer';
 import { EntitySeoData } from '@/types/seo';
 import { revalidatePath } from 'next/cache';
@@ -156,8 +158,18 @@ function pickAutoTarget(
   throw new Error('Hệ thống chưa có Sản phẩm hoặc Danh mục để làm dữ liệu tạo bài viết.');
 }
 
+export interface UploadedImageInput {
+  url: string;
+  note?: string;
+}
+
+export interface UploadedDocumentInput {
+  name: string;
+  content: string;
+}
+
 export interface AutoGenerateOptions {
-  sourceType?: 'products' | 'categories' | 'mixed';
+  sourceType?: 'products' | 'categories' | 'mixed' | 'custom';
   productId?: string;
   categoryId?: string;
   targetProductIds?: string[];
@@ -166,18 +178,123 @@ export interface AutoGenerateOptions {
   language?: 'vi' | 'en';
   saveAsDraft?: boolean;
   extraPrompt?: string;
+  uploadedImages?: UploadedImageInput[];
+  documents?: UploadedDocumentInput[];
+  referenceInfo?: string;
   createdBy?: string;
   scheduleId?: string;
 }
 
+const MAX_REFERENCE_CHARS = 24_000;
+const MAX_MULTIMODAL_IMAGES = 4;
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+
+function guessImageMimeType(urlOrPath: string): string {
+  const clean = urlOrPath.split('?')[0].split('#')[0].toLowerCase();
+  if (clean.endsWith('.png')) return 'image/png';
+  if (clean.endsWith('.webp')) return 'image/webp';
+  if (clean.endsWith('.gif')) return 'image/gif';
+  return 'image/jpeg';
+}
+
+async function loadUploadedImagesForAi(images: UploadedImageInput[]): Promise<AiImageInput[]> {
+  const results: AiImageInput[] = [];
+  const publicRoot = path.normalize(path.join(process.cwd(), 'public') + path.sep);
+
+  for (const img of images.slice(0, MAX_MULTIMODAL_IMAGES)) {
+    const url = String(img.url || '').trim();
+    if (!url) continue;
+
+    try {
+      if (url.startsWith('/uploads/')) {
+        const targetPath = path.normalize(path.join(process.cwd(), 'public', url));
+        if (!targetPath.startsWith(publicRoot) || !fs.existsSync(targetPath)) continue;
+        const stat = fs.statSync(targetPath);
+        if (stat.size > MAX_IMAGE_BYTES) continue;
+        const buf = fs.readFileSync(targetPath);
+        results.push({
+          mimeType: guessImageMimeType(url),
+          data: buf.toString('base64'),
+        });
+      } else if (/^https?:\/\//i.test(url)) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4000);
+        try {
+          const res = await fetch(url, { signal: controller.signal });
+          if (!res.ok) continue;
+          const contentType = res.headers.get('content-type') || guessImageMimeType(url);
+          if (!contentType.startsWith('image/')) continue;
+          const buf = Buffer.from(await res.arrayBuffer());
+          if (buf.length > MAX_IMAGE_BYTES) continue;
+          results.push({
+            mimeType: contentType.split(';')[0].trim(),
+            data: buf.toString('base64'),
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    } catch {
+      // Non-fatal: text prompt still carries image URLs and notes
+    }
+  }
+
+  return results;
+}
+
+function buildUserReferenceBlock(options: AutoGenerateOptions): string {
+  const sections: string[] = [];
+  const refInfo = String(options.referenceInfo || '').trim();
+  if (refInfo) {
+    sections.push(`THÔNG TIN BỔ SUNG TỪ NGƯỜI DÙNG:\n${refInfo}`);
+  }
+
+  const docs = Array.isArray(options.documents) ? options.documents : [];
+  for (const doc of docs) {
+    const name = String(doc?.name || 'Tài liệu').trim();
+    const content = String(doc?.content || '').trim();
+    if (!content) continue;
+    sections.push(`--- TÀI LIỆU ĐÍNH KÈM: ${name} ---\n${content}`);
+  }
+
+  if (sections.length === 0) return '';
+  const combined = sections.join('\n\n');
+  if (combined.length <= MAX_REFERENCE_CHARS) return combined;
+  return `${combined.slice(0, MAX_REFERENCE_CHARS)}\n\n[...Tài liệu đã được rút gọn để vừa ngữ cảnh AI...]`;
+}
+
 export async function generateArticleFromSystemData(options: AutoGenerateOptions = {}) {
   const ctx = await collectSystemContext();
-  const target = pickAutoTarget(ctx, {
-    sourceType: options.sourceType || 'products',
-    productId: options.productId,
-    categoryId: options.categoryId,
-    targetProductIds: options.targetProductIds,
-  });
+  const isCustomMode = options.sourceType === 'custom';
+  const uploadedImages = Array.isArray(options.uploadedImages)
+    ? options.uploadedImages.filter((img) => Boolean(img?.url?.trim()))
+    : [];
+  const documents = Array.isArray(options.documents)
+    ? options.documents.filter((d) => Boolean(d?.content?.trim()))
+    : [];
+  const extraPrompt = String(options.extraPrompt || '').trim();
+  const referenceInfo = String(options.referenceInfo || '').trim();
+
+  if (
+    isCustomMode &&
+    !extraPrompt &&
+    !referenceInfo &&
+    documents.length === 0 &&
+    uploadedImages.length === 0
+  ) {
+    throw new Error(
+      'Vui lòng nhập prompt, tải lên hình ảnh hoặc cung cấp tài liệu/thông tin liên quan để AI tạo bài viết.'
+    );
+  }
+
+  const target = isCustomMode
+    ? null
+    : pickAutoTarget(ctx, {
+        sourceType: (options.sourceType as 'products' | 'categories' | 'mixed') || 'products',
+        productId: options.productId,
+        categoryId: options.categoryId,
+        targetProductIds: options.targetProductIds,
+      });
 
   const lang = options.language === 'en' ? 'English' : 'Tiếng Việt';
   const targetCategory = options.targetCategory || 'cam-nang';
@@ -195,7 +312,7 @@ export async function generateArticleFromSystemData(options: AutoGenerateOptions
   let sourceLabel = '';
   let defaultThumbnail = '/images/default-article.svg';
 
-  if (target.kind === 'product' && target.product) {
+  if (target?.kind === 'product' && target.product) {
     const p = target.product;
     const cat = target.category;
     const specs = Array.isArray(p.specifications) ? p.specifications : [];
@@ -216,7 +333,7 @@ export async function generateArticleFromSystemData(options: AutoGenerateOptions
 - Mô tả sản phẩm: ${p.description || ''}
 - Thông số kỹ thuật từ hệ thống:
 ${specsText || '  + Sản phẩm thú y chất lượng cao từ BINOVET'}`;
-  } else if (target.category) {
+  } else if (target?.category) {
     const c = target.category;
     const catProducts = ctx.products
       .filter((p) => String(p.categoryId) === String(c.id))
@@ -230,19 +347,72 @@ ${specsText || '  + Sản phẩm thú y chất lượng cao từ BINOVET'}`;
 - Link danh mục: /san-pham/danh-muc/${c.slug}
 - Các sản phẩm tiêu biểu thuộc danh mục này:
 ${catProducts || '  + Các dòng dược thú y đạt chuẩn GMP-WHO của BINOVET'}`;
+  } else {
+    const sysCats = ctx.categories
+      .slice(0, 8)
+      .map((c) => `  + ${c.name}: /san-pham/danh-muc/${c.slug}`)
+      .join('\n');
+    const sysProds = ctx.products
+      .slice(0, 8)
+      .map((p) => `  + ${p.name}: /san-pham/${p.slug}`)
+      .join('\n');
+
+    sourceLabel =
+      documents.length > 0 || uploadedImages.length > 0
+        ? `Tổng hợp dữ liệu riêng (${[
+            documents.length > 0 ? `${documents.length} tài liệu` : '',
+            uploadedImages.length > 0 ? `${uploadedImages.length} ảnh` : '',
+          ]
+            .filter(Boolean)
+            .join(', ')})`
+        : 'Prompt & Thông tin tùy chỉnh';
+
+    sourceBlock = `DANH MỤC & SẢN PHẨM BINOVET CÓ SẴN ĐỂ THAM CHIẾU / CHÈN INTERNAL LINK NẾU PHÙ HỢP:
+- Danh mục:
+${sysCats || '  + /san-pham'}
+- Sản phẩm tiêu biểu:
+${sysProds || '  + /san-pham'}`;
   }
+
+  if (uploadedImages.length > 0) {
+    defaultThumbnail = uploadedImages[0].url;
+    if (target) {
+      sourceLabel = `${sourceLabel} (+${uploadedImages.length} ảnh)`;
+    }
+  }
+  if (target && (documents.length > 0 || referenceInfo)) {
+    sourceLabel = `${sourceLabel} (+tài liệu)`;
+  }
+
+  const userRefBlock = buildUserReferenceBlock({ ...options, documents, referenceInfo });
+  const imagesPromptBlock =
+    uploadedImages.length > 0
+      ? `HÌNH ẢNH NGƯỜI DÙNG ĐÃ TẢI LÊN (BẮT BUỘC sử dụng đúng URL dưới đây, KHÔNG tự bịa URL ảnh):
+${uploadedImages
+  .map(
+    (img, idx) =>
+      `  ${idx + 1}. URL: ${img.url}${img.note ? ` | Mô tả/ngữ cảnh từ người dùng: ${img.note}` : ''}`
+  )
+  .join('\n')}
+Yêu cầu xử lý hình ảnh:
+- Chèn trực tiếp các ảnh trên vào các vị trí phù hợp trong HTML "content" bằng thẻ <figure><img src="URL_CHÍNH_XÁC" alt="Mô tả chuẩn SEO chứa từ khóa" /><figcaption>Chú thích ngắn gọn, giá trị</figcaption></figure>.
+- Chọn 1 URL trong danh sách trên phù hợp nhất làm ảnh đại diện ở trường "selectedThumbnail" (mặc định ảnh #1).`
+      : '';
 
   const companyInfo = `THÔNG TIN DOANH NGHIỆP:
 - Công ty: ${ctx.settingData.companyName || 'BINOVET - BIOTECHNOLOGY VETERINARY.,J.S.C'}
 - Slogan: ${ctx.settingData.intro_slogan || 'Đồng hành cùng ngành chăn nuôi toàn cầu'}
 - Hotline kỹ thuật: ${ctx.settingData.hotline1 || '0915 999 831'}`;
 
-  const prompt = `Hãy dựa HOÀN TOÀN VÀO DỮ LIỆU THỰC TẾ của hệ thống BINOVET dưới đây để tự động sáng tạo một bài viết chuyên sâu chuẩn SEO mới (KHÔNG trùng lặp chủ đề với các bài đã có).
+  const prompt = `Hãy phân tích và tổng hợp TOÀN BỘ dữ liệu đầu vào dưới đây (dữ liệu hệ thống, prompt mục tiêu, tài liệu/thông tin liên quan và hình ảnh người dùng cung cấp) để xây dựng một bài viết hoàn chỉnh, đúng mục tiêu và chuẩn SEO (KHÔNG trùng lặp chủ đề với các bài đã có).
 
 ${companyInfo}
 
 ${sourceBlock}
 
+${extraPrompt ? `PROMPT / MỤC TIÊU & YÊU CẦU TỪ NGƯỜI DÙNG:\n${extraPrompt}\n` : ''}
+${userRefBlock ? `TÀI LIỆU & THÔNG TIN LIÊN QUAN NGƯỜI DÙNG CUNG CẤP (ƯU TIÊN PHÂN TÍCH & TỔNG HỢP CHÍNH XÁC):\n${userRefBlock}\n` : ''}
+${imagesPromptBlock ? `${imagesPromptBlock}\n` : ''}
 CÁC BÀI VIẾT ĐÃ CÓ TRONG HỆ THỐNG (tránh trùng tiêu đề/góc viết; có thể chọn 1-2 link phù hợp để chèn internal link tự nhiên):
 ${existingTitles || '- Chưa có bài viết'}
 
@@ -253,15 +423,14 @@ CẤU HÌNH ĐẦU RA:
 - Chuyên mục bài viết: ${targetCategory === 'cam-nang' ? 'Cẩm nang chăn nuôi (hướng dẫn kỹ thuật, phòng trị bệnh, quy trình thực tế)' : targetCategory === 'tin-nganh' ? 'Tin ngành thú y & chăn nuôi' : 'Tin nội bộ / Giải pháp BINOVET'}
 - Ngôn ngữ: ${lang}
 - Độ dài mục tiêu: khoảng ${wordCount} từ
-${options.extraPrompt ? `- Yêu cầu bổ sung: ${options.extraPrompt}` : ''}
 
 YÊU CẦU KỸ THUẬT SEO BẮT BUỘC:
-1. Dựa chính xác vào công dụng/thành phần thực tế của dữ liệu nguồn (không bịa số liệu hoặc tên thuốc ngoài hệ thống).
-2. Chèn ít nhất 1–2 liên kết nội bộ (<a href="/san-pham/...">...</a> hoặc <a href="/san-pham/danh-muc/...">...</a>) thật của BINOVET ở trên một cách tự nhiên.
+1. Phân tích sâu và bám sát thông tin thực tế từ dữ liệu hệ thống và tài liệu người dùng cung cấp (không bịa đặt số liệu hoặc tên thuốc ngoài dữ liệu).
+2. Chèn ít nhất 1-2 liên kết nội bộ (<a href="/san-pham/...">...</a> hoặc <a href="/san-pham/danh-muc/...">...</a> hoặc <a href="/bai-viet/...">...</a>) có thật ở trên một cách tự nhiên.
 3. Đoạn mở bài đầu tiên (<p>) phải chứa từ khóa chính.
-4. Dùng thẻ <h2> và <h3> rõ ràng (KHÔNG dùng thẻ <h1> trong content HTML), kết hợp <p>, <ul><li>, <strong>.
-5. Meta Title 50–62 ký tự; Meta Description 130–158 ký tự đều chứa từ khóa chính.
-6. Sinh kèm 3–4 câu hỏi FAQ thực tế và gợi ý ALT + tên file ảnh chuẩn SEO.
+4. Dùng thẻ <h2> và <h3> rõ ràng (KHÔNG dùng thẻ <h1> trong content HTML), kết hợp <p>, <ul><li>, <strong>${uploadedImages.length > 0 ? ', và <figure><img ... /><figcaption>...</figcaption></figure> cho các ảnh đã tải lên' : ''}.
+5. Meta Title 50-62 ký tự; Meta Description 130-158 ký tự đều chứa từ khóa chính.
+6. Sinh kèm 3-4 câu hỏi FAQ thực tế và gợi ý ALT + tên file ảnh chuẩn SEO.
 
 Trả về duy nhất 1 JSON hợp lệ theo cấu trúc:
 {
@@ -272,6 +441,7 @@ Trả về duy nhất 1 JSON hợp lệ theo cấu trúc:
   "metaDescription": "...",
   "focusKeyword": "...",
   "secondaryKeywords": ["...", "...", "..."],
+  "selectedThumbnail": "${uploadedImages[0]?.url || ''}",
   "content": "<h2>...</h2><p>...</p>...",
   "faqItems": [
     { "question": "...", "answer": "..." }
@@ -283,13 +453,18 @@ Trả về duy nhất 1 JSON hợp lệ theo cấu trúc:
   }
 }`;
 
-  const aiRes = await callAi({ prompt, jsonMode: true, temperature: 0.7 });
+  const aiImages = uploadedImages.length > 0 ? await loadUploadedImagesForAi(uploadedImages) : [];
+  const aiRes = await callAi({ prompt, jsonMode: true, temperature: 0.7, images: aiImages });
   const generated = aiRes.json || {};
 
   const title = String(generated.title || '').trim();
   if (!title || !generated.content) {
     throw new Error('AI không trả về đầy đủ tiêu đề và nội dung bài viết.');
   }
+
+  const selectedThumbCandidate = String(generated.selectedThumbnail || '').trim();
+  const finalThumbnail =
+    uploadedImages.find((img) => img.url === selectedThumbCandidate)?.url || defaultThumbnail;
 
   const uniqueSlug = await ensureUniqueArticleSlug(generated.slug || title);
   const secondaryKeywords = Array.isArray(generated.secondaryKeywords)
@@ -307,15 +482,24 @@ Trả về duy nhất 1 JSON hợp lệ theo cấu trúc:
     keywords: [generated.focusKeyword, ...secondaryKeywords].filter(Boolean).join(', '),
     ogTitle: String(generated.metaTitle || title).trim(),
     ogDescription: String(generated.metaDescription || generated.excerpt || '').trim(),
-    ogImage: defaultThumbnail,
+    ogImage: finalThumbnail,
     schemaType: targetCategory === 'cam-nang' ? 'HowTo' : 'NewsArticle',
     faqItems,
-    thumbnailAlt: String(generated.imageSeo?.recommendedAlt || title).trim(),
+    thumbnailAlt: String(generated.imageSeo?.recommendedAlt || uploadedImages[0]?.note || title).trim(),
     thumbnailFilename: String(generated.imageSeo?.recommendedFilename || `${uniqueSlug}.webp`).trim(),
     thumbnailDescription: String(generated.imageSeo?.recommendedDescription || title).trim(),
+    ...(uploadedImages.length > 0
+      ? {
+          imagesMeta: uploadedImages.map((img, i) => ({
+            url: img.url,
+            alt: img.note || (i === 0 ? String(generated.imageSeo?.recommendedAlt || title).trim() : title),
+            description: img.note || undefined,
+          })),
+        }
+      : {}),
     autoGenerated: true,
-    sourceProductId: target.product ? String(target.product.id) : undefined,
-    sourceCategoryId: target.category ? String(target.category.id) : undefined,
+    sourceProductId: target?.product ? String(target.product.id) : undefined,
+    sourceCategoryId: target?.category ? String(target.category.id) : undefined,
     sourceLabel,
     scheduleId: options.scheduleId,
     lastAuditedAt: new Date().toISOString(),
@@ -330,7 +514,7 @@ Trả về duy nhất 1 JSON hợp lệ theo cấu trúc:
     metaDescription: seoData.metaDescription,
     focusKeyword: seoData.focusKeyword,
     secondaryKeywords,
-    thumbnail: defaultThumbnail,
+    thumbnail: finalThumbnail,
     thumbnailAlt: seoData.thumbnailAlt,
     thumbnailFilename: seoData.thumbnailFilename,
     thumbnailDescription: seoData.thumbnailDescription,
@@ -343,7 +527,7 @@ Trả về duy nhất 1 JSON hợp lệ theo cấu trúc:
       title,
       category: targetCategory,
       publishDate: formatPublishDateVN(),
-      thumbnail: defaultThumbnail,
+      thumbnail: finalThumbnail,
       excerpt: String(generated.excerpt || '').trim(),
       content: String(generated.content || '').trim(),
       featured: false,
@@ -356,13 +540,16 @@ Trả về duy nhất 1 JSON hợp lệ theo cấu trúc:
   await prisma.aiGenerationLog.create({
     data: {
       action: 'auto_generate_from_data',
-      prompt: `${sourceLabel} -> ${title}`,
+      prompt: `${sourceLabel}${extraPrompt ? ` | ${extraPrompt.slice(0, 120)}` : ''} -> ${title}`,
       result: {
         articleId: String(created.id),
         slug: created.slug,
         isDraft: created.isDraft,
         seoScore: created.seoScore,
         sourceLabel,
+        imageCount: uploadedImages.length,
+        documentCount: documents.length,
+        hasReferenceInfo: Boolean(referenceInfo),
       },
       model: aiRes.model,
       createdBy: options.createdBy || 'auto-scheduler',

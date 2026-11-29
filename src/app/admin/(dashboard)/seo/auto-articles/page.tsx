@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Card, Row, Col, Button, Select, Input, InputNumber, Switch, Table, Tag, Space,
-  Modal, Form, App, Alert, Tooltip, Radio,
+  Modal, Form, App, Alert, Tooltip, Radio, Upload, Divider,
 } from 'antd';
 import {
   ScheduleOutlined,
@@ -16,11 +16,16 @@ import {
   FileTextOutlined,
   ClockCircleOutlined,
   CheckCircleOutlined,
+  UploadOutlined,
+  PictureOutlined,
+  PaperClipOutlined,
+  ClearOutlined,
 } from '@ant-design/icons';
 import { useRouter } from 'next/navigation';
 import dayjs from 'dayjs';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import SeoScoreBadge from '@/components/admin/seo/SeoScoreBadge';
+import MultiImageUpload from '@/components/admin/MultiImageUpload';
 import { adminFetch } from '@/lib/api';
 import { useAdminLoading } from '@/lib/AdminLoadingContext';
 import { SeoAutoScheduleDTO } from '@/types/seo';
@@ -39,6 +44,34 @@ interface SourceCategory {
   slug: string;
 }
 
+interface UploadedDocumentItem {
+  id: string;
+  name: string;
+  size: number;
+  charCount: number;
+  content: string;
+}
+
+async function extractPdfTextInBrowser(file: File): Promise<string> {
+  const { pdfjs } = await import('react-pdf');
+  pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+  const data = new Uint8Array(await file.arrayBuffer());
+  const pdf = await pdfjs.getDocument({ data }).promise;
+  const pages: string[] = [];
+  const maxPages = Math.min(pdf.numPages, 40);
+  for (let p = 1; p <= maxPages; p++) {
+    const page = await pdf.getPage(p);
+    const textContent = await page.getTextContent();
+    const pageText = (textContent.items as any[])
+      .map((item) => (typeof item?.str === 'string' ? item.str : ''))
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (pageText) pages.push(pageText);
+  }
+  return pages.join('\n\n').slice(0, 30_000);
+}
+
 export default function SeoAutoArticlesPage() {
   const { message, modal } = App.useApp();
   const { setLoading: setGlobalLoading } = useAdminLoading();
@@ -52,7 +85,7 @@ export default function SeoAutoArticlesPage() {
   const [totalArticles, setTotalArticles] = useState(0);
 
   // Instant data-driven generation state
-  const [sourceMode, setSourceMode] = useState<'auto' | 'product' | 'category'>('auto');
+  const [sourceMode, setSourceMode] = useState<'auto' | 'product' | 'category' | 'custom'>('auto');
   const [selectedProductId, setSelectedProductId] = useState<string | undefined>();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | undefined>();
   const [targetCategory, setTargetCategory] = useState('cam-nang');
@@ -61,6 +94,11 @@ export default function SeoAutoArticlesPage() {
   const [language, setLanguage] = useState<'vi' | 'en'>('vi');
   const [saveAsDraft, setSaveAsDraft] = useState(true);
   const [extraPrompt, setExtraPrompt] = useState('');
+  const [uploadedImages, setUploadedImages] = useState<string[]>([]);
+  const [imageNotes, setImageNotes] = useState<Record<string, string>>({});
+  const [uploadedDocs, setUploadedDocs] = useState<UploadedDocumentItem[]>([]);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [referenceInfo, setReferenceInfo] = useState('');
   const [generatingNow, setGeneratingNow] = useState(false);
 
   // Schedule modal state
@@ -91,6 +129,76 @@ export default function SeoAutoArticlesPage() {
     loadData();
   }, [loadData]);
 
+  const handleDocumentUpload = async (options: any) => {
+    const { file, onSuccess, onError } = options;
+    const rawFile: File = file.originFileObj || file;
+    const ext = (rawFile.name.split('.').pop() || '').toLowerCase();
+
+    if (rawFile.size > 10 * 1024 * 1024) {
+      message.error(`Tệp "${rawFile.name}" vượt quá giới hạn 10MB.`);
+      onError?.(new Error('File too large'));
+      return;
+    }
+
+    setUploadingDoc(true);
+    try {
+      let text = '';
+      if (ext === 'pdf') {
+        text = await extractPdfTextInBrowser(rawFile);
+        if (!text.trim()) {
+          throw new Error('Không trích xuất được chữ từ PDF (có thể là file scan ảnh). Vui lòng dán nội dung vào ô thông tin liên quan.');
+        }
+      } else {
+        const formData = new FormData();
+        formData.append('file', rawFile);
+        const res = await adminFetch('/api/admin/seo/parse-document', {
+          method: 'POST',
+          body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Không thể đọc tệp tài liệu');
+        text = data.text || '';
+      }
+
+      setUploadedDocs((prev) => [
+        ...prev,
+        {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          name: rawFile.name,
+          size: rawFile.size,
+          charCount: text.length,
+          content: text,
+        },
+      ]);
+      message.success(`Đã nạp tài liệu "${rawFile.name}" (${text.length.toLocaleString('vi-VN')} ký tự)`);
+      onSuccess?.('ok');
+    } catch (e: any) {
+      message.error(e?.message || `Không thể đọc tài liệu "${rawFile.name}"`);
+      onError?.(e);
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
+  const handleImagesChange = (nextUrls: string[]) => {
+    setUploadedImages(nextUrls);
+    setImageNotes((prev) => {
+      const cleaned: Record<string, string> = {};
+      for (const u of nextUrls) {
+        if (prev[u] !== undefined) cleaned[u] = prev[u];
+      }
+      return cleaned;
+    });
+  };
+
+  const handleResetCustomInputs = () => {
+    setExtraPrompt('');
+    setUploadedImages([]);
+    setImageNotes({});
+    setUploadedDocs([]);
+    setReferenceInfo('');
+  };
+
   const handleGenerateNow = async () => {
     if (sourceMode === 'product' && !selectedProductId) {
       return message.warning('Vui lòng chọn một Sản phẩm làm nguồn dữ liệu');
@@ -98,23 +206,48 @@ export default function SeoAutoArticlesPage() {
     if (sourceMode === 'category' && !selectedCategoryId) {
       return message.warning('Vui lòng chọn một Danh mục làm nguồn dữ liệu');
     }
+    if (
+      sourceMode === 'custom' &&
+      !extraPrompt.trim() &&
+      !referenceInfo.trim() &&
+      uploadedDocs.length === 0 &&
+      uploadedImages.length === 0
+    ) {
+      return message.warning('Vui lòng nhập prompt, tải lên hình ảnh hoặc cung cấp tài liệu/thông tin liên quan.');
+    }
 
     setGeneratingNow(true);
     try {
+      const sourceTypeMap: Record<typeof sourceMode, 'mixed' | 'products' | 'categories' | 'custom'> = {
+        auto: 'mixed',
+        product: 'products',
+        category: 'categories',
+        custom: 'custom',
+      };
+
       const res = await adminFetch('/api/admin/seo/auto-articles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'generate_now',
-          sourceType: sourceMode === 'category' ? 'categories' : sourceMode === 'product' ? 'products' : 'mixed',
+          sourceType: sourceTypeMap[sourceMode],
           productId: sourceMode === 'product' ? selectedProductId : undefined,
           categoryId: sourceMode === 'category' ? selectedCategoryId : undefined,
           targetCategory,
-          count: genCount,
+          count: sourceMode === 'auto' ? genCount : 1,
           wordCount,
           language,
           saveAsDraft,
           extraPrompt,
+          uploadedImages: uploadedImages.map((url) => ({
+            url,
+            note: imageNotes[url]?.trim() || undefined,
+          })),
+          documents: uploadedDocs.map((d) => ({
+            name: d.name,
+            content: d.content,
+          })),
+          referenceInfo,
         }),
       });
       const data = await res.json();
@@ -123,7 +256,7 @@ export default function SeoAutoArticlesPage() {
       const count = (data.articles || []).length;
       message.success(
         saveAsDraft
-          ? `Đã tạo thành công ${count} bài viết từ dữ liệu hệ thống và lưu ở Bản nháp!`
+          ? `Đã phân tích dữ liệu, tạo thành công ${count} bài viết và lưu ở Bản nháp!`
           : `Đã tạo và xuất bản ${count} bài viết!`
       );
       await loadData();
@@ -266,13 +399,20 @@ export default function SeoAutoArticlesPage() {
       <Card
         title={
           <span className="flex items-center gap-2 text-[#0a4d8c] font-semibold">
-            <RobotOutlined /> 1. Tạo ngay bài viết từ dữ liệu Sản phẩm / Danh mục hiện có
+            <RobotOutlined /> 1. Tạo bài viết chuẩn SEO từ Dữ liệu, Hình ảnh &amp; Tài liệu
           </span>
+        }
+        extra={
+          (extraPrompt || uploadedImages.length > 0 || uploadedDocs.length > 0 || referenceInfo) && (
+            <Button size="small" icon={<ClearOutlined />} onClick={handleResetCustomInputs}>
+              Làm mới đầu vào
+            </Button>
+          )
         }
         className="rounded-2xl border-[#eef1f5]"
       >
         <Row gutter={[16, 16]}>
-          <Col xs={24} lg={10}>
+          <Col xs={24} lg={14}>
             <div className="text-xs font-semibold mb-1.5">Chế độ chọn dữ liệu nguồn</div>
             <Radio.Group
               value={sourceMode}
@@ -284,11 +424,12 @@ export default function SeoAutoArticlesPage() {
               <Radio.Button value="auto">Tự động thông minh</Radio.Button>
               <Radio.Button value="product">Chọn Sản phẩm</Radio.Button>
               <Radio.Button value="category">Chọn Danh mục</Radio.Button>
+              <Radio.Button value="custom">Prompt &amp; Tài liệu riêng</Radio.Button>
             </Radio.Group>
           </Col>
 
           {sourceMode === 'product' && (
-            <Col xs={24} lg={14}>
+            <Col xs={24} lg={10}>
               <div className="text-xs font-semibold mb-1.5">Chọn Sản phẩm trong hệ thống</div>
               <Select
                 showSearch
@@ -306,7 +447,7 @@ export default function SeoAutoArticlesPage() {
           )}
 
           {sourceMode === 'category' && (
-            <Col xs={24} lg={14}>
+            <Col xs={24} lg={10}>
               <div className="text-xs font-semibold mb-1.5">Chọn Danh mục sản phẩm</div>
               <Select
                 showSearch
@@ -343,7 +484,7 @@ export default function SeoAutoArticlesPage() {
               min={1}
               max={3}
               className="w-full"
-              value={genCount}
+              value={sourceMode === 'auto' ? genCount : 1}
               onChange={(v) => setGenCount(v || 1)}
               disabled={sourceMode !== 'auto'}
             />
@@ -384,23 +525,133 @@ export default function SeoAutoArticlesPage() {
             </div>
           </Col>
 
-          <Col xs={24} md={18}>
-            <Input
-              placeholder="Ghi chú thêm cho AI (tùy chọn, vd: nhấn mạnh phác đồ phòng bệnh mùa mưa, liều tham khảo theo bao bì...)"
+          <Col xs={24}>
+            <Divider className="my-1" />
+          </Col>
+
+          {/* PROMPT & GOAL */}
+          <Col xs={24}>
+            <div className="text-xs font-semibold mb-1.5 text-[#0c2236]">
+              Prompt / Mục tiêu &amp; Yêu cầu chi tiết cho AI
+            </div>
+            <Input.TextArea
+              rows={3}
               value={extraPrompt}
               onChange={(e) => setExtraPrompt(e.target.value)}
+              placeholder="Nhập mục tiêu bài viết, từ khóa mong muốn, đối tượng người đọc, góc tiếp cận, nhấn mạnh điểm bán hàng hoặc phác đồ thực tế... (VD: Viết bài hướng dẫn xử lý hô hấp phức hợp trên heo thịt mùa mưa, mục tiêu chuyển đổi đại lý & chủ trang trại, lồng ghép quy trình dùng thuốc thực tế)"
             />
           </Col>
 
-          <Col xs={24} md={6}>
+          {/* IMAGE UPLOAD + CAPTIONS */}
+          <Col xs={24} lg={12}>
+            <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4 h-full space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-[#0c2236] flex items-center gap-1.5">
+                  <PictureOutlined className="text-[#0a4d8c]" /> Hình ảnh minh họa &amp; Ảnh đại diện
+                </div>
+                <span className="text-[11px] text-[#64748b]">Tối đa 8 ảnh (JPG/PNG/WEBP)</span>
+              </div>
+              <MultiImageUpload
+                value={uploadedImages}
+                onChange={handleImagesChange}
+                label="Tải ảnh lên"
+                maxCount={8}
+              />
+              {uploadedImages.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  <div className="text-[11px] text-[#475569]">
+                    Ghi chú ngữ cảnh từng ảnh (tùy chọn — giúp AI chèn đúng vị trí và viết thẻ ALT chuẩn SEO; ảnh #1 ưu tiên làm ảnh đại diện):
+                  </div>
+                  {uploadedImages.map((url, idx) => (
+                    <div key={url} className="flex items-center gap-2">
+                      <Tag color={idx === 0 ? 'blue' : 'default'} className="m-0 shrink-0">
+                        {idx === 0 ? 'Ảnh #1 (Thumbnail)' : `Ảnh #${idx + 1}`}
+                      </Tag>
+                      <Input
+                        size="small"
+                        value={imageNotes[url] || ''}
+                        onChange={(e) =>
+                          setImageNotes((prev) => ({ ...prev, [url]: e.target.value }))
+                        }
+                        placeholder="VD: Bao bì sản phẩm / Chuồng trại thực tế / Bảng liều dùng..."
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+              {uploadedImages.length === 0 && (
+                <div className="text-[11px] text-[#64748b]">
+                  AI sẽ tự chèn các ảnh bạn tải lên vào đúng ngữ cảnh trong bài viết với thẻ ALT tối ưu SEO.
+                </div>
+              )}
+            </div>
+          </Col>
+
+          {/* DOCUMENTS & REFERENCE INFO */}
+          <Col xs={24} lg={12}>
+            <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4 h-full space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="text-xs font-semibold text-[#0c2236] flex items-center gap-1.5">
+                  <PaperClipOutlined className="text-[#0a4d8c]" /> Tài liệu &amp; Thông tin liên quan
+                </div>
+                <Upload
+                  accept=".pdf,.docx,.txt,.md,.csv,.json,.html,.htm,.xml"
+                  multiple
+                  showUploadList={false}
+                  customRequest={handleDocumentUpload}
+                >
+                  <Button size="small" icon={<UploadOutlined />} loading={uploadingDoc}>
+                    Tải tài liệu (PDF, DOCX, TXT...)
+                  </Button>
+                </Upload>
+              </div>
+
+              {uploadedDocs.length > 0 && (
+                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                  {uploadedDocs.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs"
+                    >
+                      <div className="min-w-0 flex items-center gap-2">
+                        <FileTextOutlined className="text-[#0a4d8c] shrink-0" />
+                        <span className="font-medium text-[#0c2236] truncate">{doc.name}</span>
+                        <Tag className="m-0 text-[10px] shrink-0">
+                          {doc.charCount.toLocaleString('vi-VN')} ký tự
+                        </Tag>
+                      </div>
+                      <Button
+                        size="small"
+                        type="text"
+                        danger
+                        icon={<DeleteOutlined />}
+                        onClick={() =>
+                          setUploadedDocs((prev) => prev.filter((d) => d.id !== doc.id))
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <Input.TextArea
+                rows={uploadedDocs.length > 0 ? 4 : 6}
+                value={referenceInfo}
+                onChange={(e) => setReferenceInfo(e.target.value)}
+                placeholder="Dán trực tiếp tài liệu tham khảo, thông số kỹ thuật, kết quả thử nghiệm thực tế, ghi chú bác sĩ thú y, hoặc các thông tin liên quan cần thiết để AI phân tích và tổng hợp..."
+              />
+            </div>
+          </Col>
+
+          <Col xs={24} className="flex justify-end">
             <Button
               type="primary"
-              block
+              size="large"
               icon={<RobotOutlined />}
               loading={generatingNow}
               onClick={handleGenerateNow}
             >
-              Tạo bài từ dữ liệu ngay
+              Phân tích dữ liệu &amp; Tạo bài viết chuẩn SEO
             </Button>
           </Col>
         </Row>
