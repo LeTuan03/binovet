@@ -12,7 +12,7 @@ async function handleCron(request: Request) {
     (headerSecret === cronSecret || authHeader === `Bearer ${cronSecret}`);
 
   if (!secretOk) {
-    const auth = await requireAdminAuth(request, ['SuperAdmin', 'SEO']);
+    const auth = await requireAdminAuth(request, ['SuperAdmin']);
     if (!auth.ok) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

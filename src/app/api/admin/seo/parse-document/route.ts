@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 const MAX_DOC_BYTES = 10 * 1024 * 1024; // 10MB
 
 export async function POST(request: Request) {
-  const auth = await requireAdminAuth(request, ['SuperAdmin', 'SEO', 'Editor']);
+  const auth = await requireAdminAuth(request, ['SuperAdmin']);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

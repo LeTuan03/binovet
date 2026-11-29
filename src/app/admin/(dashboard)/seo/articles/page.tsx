@@ -383,9 +383,9 @@ function SeoArticlesContent() {
           faqItems: Array.isArray(d.faqItems) && d.faqItems.length ? d.faqItems : currentSeo.faqItems,
         },
       });
-      message.success('Gemini AI đã điền đề xuất Meta, Từ khóa, ALT & FAQ. Hãy rà soát trước khi lưu!');
+      message.success('AI đã điền đề xuất Meta, Từ khóa, ALT & FAQ. Hãy rà soát trước khi lưu!');
     } catch (e: any) {
-      message.error(e.message || 'Lỗi gọi Gemini AI');
+      message.error(e.message || 'Lỗi gọi AI');
     } finally {
       setAiBusy(false);
     }
@@ -519,7 +519,7 @@ function SeoArticlesContent() {
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error);
       setAiAnalysisResult(payload.data);
-      message.success('Đã hoàn tất phân tích SEO chuyên sâu bằng Gemini AI');
+      message.success('Đã hoàn tất phân tích SEO chuyên sâu bằng AI');
     } catch (e: any) {
       message.error(e.message || 'Lỗi phân tích AI');
     } finally {
@@ -1039,7 +1039,7 @@ function SeoArticlesContent() {
                   size="small"
                   title={
                     <span className="flex items-center gap-2 text-[#0a4d8c] font-bold">
-                      <RobotOutlined /> Trợ lý Gemini AI
+                      <RobotOutlined /> Trợ lý AI
                     </span>
                   }
                   className="rounded-2xl border-[#eef1f5]"
@@ -1093,7 +1093,7 @@ function SeoArticlesContent() {
 
                   {aiAnalysisResult && (
                     <div className="mt-4 p-3 rounded-xl bg-[#f8fafc] border border-[#eef1f5] space-y-2 text-xs">
-                      <div className="font-bold text-[#0c2236]">Nhận xét từ Gemini AI:</div>
+                      <div className="font-bold text-[#0c2236]">Nhận xét từ AI:</div>
                       <p className="text-[#4a5a6a] m-0">{aiAnalysisResult.overallAssessment}</p>
                       {Array.isArray(aiAnalysisResult.actionableImprovements) && (
                         <ul className="list-disc pl-4 space-y-1 text-[#33414f] m-0">
@@ -1117,8 +1117,8 @@ function SeoArticlesContent() {
         <Modal
           title={
             aiRewriteModal?.isEnglish
-              ? 'Xem trước & Chỉnh sửa bản dịch Tiếng Anh từ Gemini AI'
-              : 'Xem trước & Chỉnh sửa nội dung từ Gemini AI trước khi áp dụng'
+              ? 'Xem trước & Chỉnh sửa bản dịch Tiếng Anh từ AI'
+              : 'Xem trước & Chỉnh sửa nội dung từ AI trước khi áp dụng'
           }
           open={Boolean(aiRewriteModal)}
           onCancel={() => setAiRewriteModal(null)}
@@ -1198,7 +1198,7 @@ function SeoArticlesContent() {
         ]}
         extra={
           <Button icon={<RobotOutlined />} onClick={() => router.push('/admin/seo/ai-assistant')}>
-            Tạo bài bằng Gemini AI
+            Tạo bài bằng AI
           </Button>
         }
       />

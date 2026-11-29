@@ -4,7 +4,7 @@ import { requireAdminAuth } from '@/lib/admin-auth';
 import { seoService } from '@/services/seo.service';
 
 export async function GET(request: Request) {
-  const auth = await requireAdminAuth(request, ['SuperAdmin', 'SEO']);
+  const auth = await requireAdminAuth(request, ['SuperAdmin']);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAdminAuth(request, ['SuperAdmin', 'SEO']);
+  const auth = await requireAdminAuth(request, ['SuperAdmin']);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

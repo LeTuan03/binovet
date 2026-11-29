@@ -170,7 +170,7 @@ model AdminUser {
   email        String    @unique
   name         String
   passwordHash String
-  role         String    @default("SEO") // "SuperAdmin" | "Editor" | "SEO"
+  role         String    @default("SuperAdmin") // "SuperAdmin" (Toàn quyền)
   isActive     Boolean   @default(true)
   lastActive   DateTime?
   createdAt    DateTime  @default(now())

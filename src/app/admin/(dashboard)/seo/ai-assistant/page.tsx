@@ -137,9 +137,9 @@ export default function GeminiAiStudioPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setResearchResult(data.data);
-      message.success('Đã hoàn tất nghiên cứu từ khóa bằng Gemini AI!');
+      message.success('Đã hoàn tất nghiên cứu từ khóa bằng AI!');
     } catch (e: any) {
-      message.error(e.message || 'Lỗi gọi Gemini AI');
+      message.error(e.message || 'Lỗi gọi AI');
     } finally {
       setResearchLoading(false);
     }
@@ -194,7 +194,7 @@ export default function GeminiAiStudioPage() {
       });
       setDraftFaqItems(Array.isArray(d.faqItems) ? d.faqItems : []);
       setHasDraft(true);
-      message.success('Gemini AI đã tạo xong bản nháp chuẩn SEO! Hãy kiểm tra và chỉnh sửa trước khi lưu.');
+      message.success('AI đã tạo xong bản nháp chuẩn SEO! Hãy kiểm tra và chỉnh sửa trước khi lưu.');
     } catch (e: any) {
       message.error(e.message || 'Lỗi tạo bài viết bằng AI');
     } finally {
@@ -325,7 +325,7 @@ export default function GeminiAiStudioPage() {
 
       message.success('AI đã xử lý xong! Hãy chỉnh sửa trực tiếp kết quả bên dưới trước khi lưu.');
     } catch (e: any) {
-      message.error(e.message || 'Lỗi gọi Gemini AI');
+      message.error(e.message || 'Lỗi gọi AI');
     } finally {
       setOptLoading(false);
     }
@@ -378,10 +378,10 @@ export default function GeminiAiStudioPage() {
   return (
     <div className="space-y-6 pb-8">
       <AdminPageHeader
-        title="Gemini AI SEO Studio"
+        title="AI SEO Studio"
         breadcrumbItems={[
           { title: 'SEO & AI', href: '/admin/seo' },
-          { title: 'Gemini AI Studio' },
+          { title: 'AI Studio' },
         ]}
       />
 
@@ -784,7 +784,7 @@ export default function GeminiAiStudioPage() {
                           onClick={handleRunOptimizeExisting}
                           disabled={!optArticleFull}
                         >
-                          Chạy Gemini AI tối ưu &amp; phân tích
+                          Chạy AI tối ưu &amp; phân tích
                         </Button>
                       </Space>
                     </Col>
@@ -840,7 +840,7 @@ export default function GeminiAiStudioPage() {
 
                       <Col xs={24} xl={9}>
                         {optAudit ? (
-                          <Card title="Báo cáo phân tích SEO từ Gemini AI" className="rounded-2xl border-[#eef1f5]">
+                          <Card title="Báo cáo phân tích SEO từ AI" className="rounded-2xl border-[#eef1f5]">
                             <div className="space-y-3 text-xs">
                               <p className="text-[#0c2236] font-medium m-0">{optAudit.overallAssessment}</p>
                               <div>
@@ -879,7 +879,7 @@ export default function GeminiAiStudioPage() {
                             type="info"
                             showIcon
                             message="Chưa có phân tích AI"
-                            description="Nhấn 'Chạy Gemini AI tối ưu & phân tích' để nhận báo cáo chuyên sâu và bản tối ưu."
+                            description="Nhấn 'Chạy AI tối ưu & phân tích' để nhận báo cáo chuyên sâu và bản tối ưu."
                           />
                         )}
                       </Col>

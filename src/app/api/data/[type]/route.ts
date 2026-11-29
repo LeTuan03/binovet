@@ -85,12 +85,7 @@ export async function POST(
 ) {
   const { type } = await params;
 
-  const seoAllowedTypes = new Set(['articles', 'categories', 'products']);
-  const allowedRoles = seoAllowedTypes.has(type)
-    ? (['SuperAdmin', 'Editor', 'SEO'] as const)
-    : (['SuperAdmin', 'Editor'] as const);
-
-  const auth = await requireAdminAuth(request, [...allowedRoles]);
+  const auth = await requireAdminAuth(request, ['SuperAdmin']);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

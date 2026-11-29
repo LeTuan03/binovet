@@ -6,7 +6,7 @@ import { analyzeArticleSeo, analyzeEntitySeo, slugifyVietnamese } from '@/lib/se
 import { EntitySeoData } from '@/types/seo';
 
 export async function GET(request: Request) {
-  const auth = await requireAdminAuth(request, ['SuperAdmin', 'SEO', 'Editor']);
+  const auth = await requireAdminAuth(request, ['SuperAdmin']);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -112,7 +112,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAdminAuth(request, ['SuperAdmin', 'SEO', 'Editor']);
+  const auth = await requireAdminAuth(request, ['SuperAdmin']);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

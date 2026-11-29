@@ -244,7 +244,7 @@ function SeoPagesContent() {
         }),
       });
       const payload = await res.json();
-      if (!res.ok) throw new Error(payload.error || 'Gemini AI thất bại');
+      if (!res.ok) throw new Error(payload.error || 'AI thất bại');
 
       const d = payload.data;
       form.setFieldsValue({
@@ -257,9 +257,9 @@ function SeoPagesContent() {
         ogDescription: d.metaDescriptions?.[0] || form.getFieldValue('ogDescription'),
         thumbnailAlt: d.imageSeo?.alt || form.getFieldValue('thumbnailAlt'),
       });
-      message.success('Gemini AI đã gợi ý Meta, Keywords & ALT! Hãy kiểm tra và chỉnh sửa trước khi lưu.');
+      message.success('AI đã gợi ý Meta, Keywords & ALT! Hãy kiểm tra và chỉnh sửa trước khi lưu.');
     } catch (e: any) {
-      message.error(e.message || 'Không thể gọi Gemini AI');
+      message.error(e.message || 'Không thể gọi AI');
     } finally {
       setAiLoading(false);
     }
@@ -629,7 +629,7 @@ function SeoPagesContent() {
               loading={aiLoading}
               onClick={handleAiSuggest}
             >
-              Gợi ý bằng Gemini AI
+              Gợi ý bằng AI
             </Button>
           </div>
         }

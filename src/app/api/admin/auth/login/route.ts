@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     });
 
     const ttl = remember ? 60 * 60 * 24 * 7 : 60 * 60 * 12;
-    const role = (user.role as AdminRole) || 'SEO';
+    const role: AdminRole = 'SuperAdmin';
     const sessionToken = signAdminSession(
       {
         userId: String(user.id),

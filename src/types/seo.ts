@@ -1,4 +1,4 @@
-export type AdminRole = 'SuperAdmin' | 'Editor' | 'SEO';
+export type AdminRole = 'SuperAdmin';
 export type AiProvider = 'groq' | 'openrouter' | 'gemini';
 
 export interface AdminUserProfile {

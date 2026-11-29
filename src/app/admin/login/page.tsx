@@ -15,7 +15,7 @@ export default function AdminLoginPage() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.user) {
-          router.push(data.user.role === 'SEO' ? '/admin/seo' : '/admin');
+          router.push('/admin');
         }
       })
       .catch(() => {});
@@ -53,8 +53,7 @@ export default function AdminLoginPage() {
       }
 
       msg.success(`Xin chào ${data.user?.name || data.user?.username}!`);
-      const target = data.user?.role === 'SEO' ? '/admin/seo' : '/admin';
-      router.push(target);
+      router.push('/admin');
     } catch {
       msg.error('Không thể kết nối máy chủ đăng nhập');
     } finally {
@@ -98,7 +97,7 @@ export default function AdminLoginPage() {
             >
               <Input
                 prefix={<UserOutlined className="text-[#94a3b8]" />}
-                placeholder="Tên đăng nhập hoặc Email (admin / seo)"
+                placeholder="Tên đăng nhập hoặc Email (admin)"
                 className="rounded-xl h-12"
               />
             </Form.Item>
@@ -118,7 +117,7 @@ export default function AdminLoginPage() {
               <Form.Item name="remember" valuePropName="checked" noStyle>
                 <Checkbox className="text-xs font-medium text-[#4a5a6a]">Ghi nhớ đăng nhập</Checkbox>
               </Form.Item>
-              <span className="text-xs text-[#94a3b8]">Hỗ trợ tài khoản Admin &amp; SEO</span>
+              <span className="text-xs text-[#94a3b8]">Quản trị viên toàn quyền</span>
             </div>
 
             <Form.Item>

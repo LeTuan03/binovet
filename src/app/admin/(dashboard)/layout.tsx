@@ -28,7 +28,7 @@ import {
   TeamOutlined,
   ScheduleOutlined,
 } from '@ant-design/icons';
-import { Button, Layout, Menu, ConfigProvider, Avatar, Dropdown, App, Tag, Result } from 'antd';
+import { Button, Layout, Menu, ConfigProvider, Avatar, Dropdown, App, Tag } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import 'dayjs/locale/vi';
 import dayjs from 'dayjs';
@@ -73,8 +73,6 @@ function SectionLabel({ label, collapsed }: { label: string; collapsed: boolean 
   );
 }
 
-const SEO_ALLOWED_PREFIXES = ['/admin/seo'];
-
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
@@ -99,9 +97,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           if (data?.user) {
             setCurrentUser(data.user);
             localStorage.setItem('admin_user', JSON.stringify(data.user));
-            if (data.user.role === 'SEO' && pathname === '/admin') {
-              router.replace('/admin/seo');
-            }
             setIsAuthChecking(false);
             return;
           }
@@ -150,8 +145,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   };
 
   const role: AdminRole = currentUser?.role || 'SuperAdmin';
-  const isSeoAccount = role === 'SEO';
-  const isSuperAdmin = role === 'SuperAdmin';
+  const isSuperAdmin = true;
 
   const dashboardItems: any[] = [
     { key: '/admin', icon: <DashboardOutlined />, label: 'Tổng quan' },
@@ -208,19 +202,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  const seoRouteAllowed = SEO_ALLOWED_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  );
-  const usersRouteBlocked = pathname.startsWith('/admin/users') && !isSuperAdmin;
-  const isAccessDenied = (isSeoAccount && !seoRouteAllowed) || usersRouteBlocked;
-
-  const roleBadgeColor = role === 'SuperAdmin' ? 'blue' : role === 'SEO' ? 'orange' : 'green';
-  const roleDisplayName =
-    role === 'SuperAdmin'
-      ? 'Quản trị viên (SuperAdmin)'
-      : role === 'SEO'
-      ? 'Chuyên viên SEO'
-      : 'Biên tập viên (Editor)';
+  const roleBadgeColor = 'blue';
+  const roleDisplayName = 'Quản trị viên (Toàn quyền)';
 
   return (
     <ConfigProvider
@@ -418,7 +401,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {isSeoAccount ? 'SEO & AI Studio' : 'Admin Panel'}
+                      Admin Panel
                     </div>
                   </div>
                 )}
@@ -447,8 +430,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     },
                   }}
                 >
-                  {!isSeoAccount && (
-                    <>
                       <SectionLabel label="Dashboard" collapsed={collapsed} />
                       <Menu
                         mode="inline"
@@ -481,11 +462,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         inlineIndent={12}
                         style={{ border: 'none', background: 'transparent' }}
                       />
-                    </>
-                  )}
 
-                  {(isSeoAccount || isSuperAdmin) && (
-                    <>
                       <SectionLabel label="Phân hệ SEO & AI" collapsed={collapsed} />
                       <Menu
                         mode="inline"
@@ -496,11 +473,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         inlineIndent={12}
                         style={{ border: 'none', background: 'transparent' }}
                       />
-                    </>
-                  )}
 
-                  {!isSeoAccount && (
-                    <>
                       <SectionLabel label="Hệ thống" collapsed={collapsed} />
                       <Menu
                         mode="inline"
@@ -511,8 +484,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         inlineIndent={12}
                         style={{ border: 'none', background: 'transparent' }}
                       />
-                    </>
-                  )}
                 </ConfigProvider>
               </div>
 
@@ -638,7 +609,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       <Avatar
                         size={32}
                         style={{
-                          backgroundColor: isSeoAccount ? '#d9531f' : '#0a4d8c',
+                          backgroundColor: '#0a4d8c',
                           boxShadow: '0 2px 8px rgba(10,77,140,0.22)',
                         }}
                         icon={<UserOutlined />}
@@ -666,22 +637,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 }}
               >
                 <div style={{ maxWidth: 1600, margin: '0 auto' }}>
-                  {isAccessDenied ? (
-                    <div className="bg-white rounded-2xl p-10 border border-[#eef1f5]">
-                      <Result
-                        status="403"
-                        title="Không có quyền truy cập mục này"
-                        subTitle="Tài khoản chuyên biệt SEO chỉ được phép truy cập và quản lý các chức năng trong Phân hệ SEO & AI."
-                        extra={
-                          <Button type="primary" onClick={() => router.push('/admin/seo')}>
-                            Về Phân hệ SEO
-                          </Button>
-                        }
-                      />
-                    </div>
-                  ) : (
-                    children
-                  )}
+                  {children}
                 </div>
               </Content>
             </Layout>

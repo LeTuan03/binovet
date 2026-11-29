@@ -22,7 +22,6 @@ function AdminUsersPageContent() {
   const searchParams = useSearchParams();
   const query = searchParams.get('q') || '';
   const page = parseInt(searchParams.get('page') || '1');
-  const roleFilter = searchParams.get('role') || '';
 
   const [users, setUsers] = useState<AdminUserProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,15 +55,14 @@ function AdminUsersPageContent() {
   const filteredData = useMemo(() => {
     return users.filter((item) => {
       const q = query.toLowerCase();
-      const matchesQuery =
+      return (
         item.name.toLowerCase().includes(q) ||
         item.username.toLowerCase().includes(q) ||
         item.email.toLowerCase().includes(q) ||
-        item.role.toLowerCase().includes(q);
-      const matchesRole = !roleFilter || item.role === roleFilter;
-      return matchesQuery && matchesRole;
+        item.role.toLowerCase().includes(q)
+      );
     });
-  }, [users, query, roleFilter]);
+  }, [users, query]);
 
   const updateUrl = (params: Record<string, string | number | undefined>) => {
     const newSearchParams = new URLSearchParams(searchParams.toString());
@@ -91,7 +89,7 @@ function AdminUsersPageContent() {
     } else {
       setSelectedUser(null);
       form.resetFields();
-      form.setFieldsValue({ role: 'SEO', isActive: true });
+      form.setFieldsValue({ role: 'SuperAdmin', isActive: true });
     }
     setIsModalOpen(true);
   };
@@ -183,8 +181,7 @@ function AdminUsersPageContent() {
           <Avatar
             icon={<UserOutlined />}
             style={{
-              backgroundColor:
-                record.role === 'SuperAdmin' ? '#0a4d8c' : record.role === 'SEO' ? '#d9531f' : '#16a34a',
+              backgroundColor: '#0a4d8c',
             }}
           />
           <div>
@@ -201,20 +198,11 @@ function AdminUsersPageContent() {
       title: 'Phân quyền',
       dataIndex: 'role',
       key: 'role',
-      render: (role: string) => {
-        const color = role === 'SuperAdmin' ? 'blue' : role === 'SEO' ? 'orange' : 'green';
-        const desc =
-          role === 'SEO'
-            ? 'SEO (Phân hệ SEO & Gemini AI)'
-            : role === 'SuperAdmin'
-            ? 'SuperAdmin (Toàn quyền)'
-            : 'Editor (Nội dung)';
-        return (
-          <Tag color={color} className="font-semibold text-[11px]">
-            {desc}
-          </Tag>
-        );
-      },
+      render: () => (
+        <Tag color="blue" className="font-semibold text-[11px]">
+          SuperAdmin (Toàn quyền)
+        </Tag>
+      ),
     },
     {
       title: 'Trạng thái',
@@ -295,7 +283,7 @@ function AdminUsersPageContent() {
             className="text-[11px] text-[#94a3b8]"
           />
           <h1 className="font-display text-2xl font-semibold text-[#0c2236] tracking-tight">
-            Tài khoản Quản trị &amp; Chuyên viên SEO
+            Tài khoản Quản trị (Toàn quyền)
           </h1>
         </div>
       </div>
@@ -307,29 +295,15 @@ function AdminUsersPageContent() {
         >
           <SafetyCertificateOutlined className="mt-1" />
           <div className="text-sm">
-            <div className="font-semibold">Phân quyền tài khoản chuyên biệt:</div>
+            <div className="font-semibold">Tài khoản Quản trị Toàn quyền:</div>
             <div className="text-xs text-[#33414f] mt-1">
-              • <strong>SEO</strong>: Chỉ truy cập Phân hệ SEO &amp; Gemini AI (Meta, Slug, Sitemap, Robots, Schema, Bài viết SEO).<br />
-              • <strong>Editor</strong>: Quản lý tin tức, cẩm nang, sản phẩm thông thường.<br />
-              • <strong>SuperAdmin</strong>: Toàn quyền hệ thống và quản lý tài khoản.
+              • <strong>SuperAdmin</strong>: Toàn quyền quản trị nội dung (CMS), Phân hệ SEO &amp; AI, cấu hình hệ thống và quản lý tài khoản.
             </div>
           </div>
         </div>
 
         <AdminTableFilterBar
           className="border border-[#eef1f5] rounded-xl mb-4"
-          filters={[
-            {
-              key: 'role',
-              placeholder: 'Phân quyền',
-              value: roleFilter || undefined,
-              options: [
-                { label: 'SEO (Chuyên biệt SEO)', value: 'SEO' },
-                { label: 'Editor', value: 'Editor' },
-                { label: 'SuperAdmin', value: 'SuperAdmin' },
-              ],
-            },
-          ]}
           onChange={(patch) => updateUrl(patch)}
           search={{
             placeholder: 'Tìm theo tên, username, email...',
@@ -373,17 +347,15 @@ function AdminUsersPageContent() {
             <Input placeholder="VD: Nguyễn Văn A - SEO" />
           </Form.Item>
           <Form.Item label="Email đăng nhập" name="email" rules={[{ required: true, type: 'email', message: 'Vui lòng nhập email hợp lệ' }]}>
-            <Input placeholder="seo@binovet.com.vn" />
+            <Input placeholder="admin@binovet.com.vn" />
           </Form.Item>
           {!selectedUser && (
             <Form.Item label="Mật khẩu" name="password" rules={[{ required: true, min: 6, message: 'Mật khẩu tối thiểu 6 ký tự' }]}>
               <Input.Password prefix={<LockOutlined className="text-gray-300" />} />
             </Form.Item>
           )}
-          <Form.Item label="Vai trò / Phân quyền" name="role" initialValue="SEO">
-            <Select>
-              <Select.Option value="SEO">SEO (Chuyên quyền phân hệ SEO &amp; AI)</Select.Option>
-              <Select.Option value="Editor">Editor (Biên tập nội dung)</Select.Option>
+          <Form.Item label="Vai trò / Phân quyền" name="role" initialValue="SuperAdmin">
+            <Select disabled>
               <Select.Option value="SuperAdmin">SuperAdmin (Toàn quyền hệ thống)</Select.Option>
             </Select>
           </Form.Item>

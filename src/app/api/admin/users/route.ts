@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     const action = body.action as 'create' | 'update' | 'changePassword' | 'delete';
 
     if (action === 'create') {
-      const { username, email, name, password, role, isActive } = body.data || {};
+      const { username, email, name, password, isActive } = body.data || {};
       if (!username || !email || !name || !password) {
         return NextResponse.json({ error: 'Thiếu thông tin bắt buộc' }, { status: 400 });
       }
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
           email: String(email).trim(),
           name: String(name).trim(),
           passwordHash: hashPassword(String(password)),
-          role: ['SuperAdmin', 'Editor', 'SEO'].includes(role) ? role : 'SEO',
+          role: 'SuperAdmin',
           isActive: isActive !== false,
         },
       });
@@ -69,14 +69,14 @@ export async function POST(request: Request) {
     if (action === 'update') {
       const id = body.id ? BigInt(body.id) : null;
       if (!id) return NextResponse.json({ error: 'Thiếu ID tài khoản' }, { status: 400 });
-      const { username, email, name, role, isActive } = body.data || {};
+      const { username, email, name, isActive } = body.data || {};
       await prisma.adminUser.update({
         where: { id },
         data: {
           ...(username ? { username: String(username).trim() } : {}),
           ...(email ? { email: String(email).trim() } : {}),
           ...(name ? { name: String(name).trim() } : {}),
-          ...(role && ['SuperAdmin', 'Editor', 'SEO'].includes(role) ? { role } : {}),
+          role: 'SuperAdmin',
           ...(typeof isActive === 'boolean' ? { isActive } : {}),
         },
       });
