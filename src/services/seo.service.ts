@@ -184,45 +184,54 @@ function maskApiKey(key?: string | null): string {
 
 export class SeoService {
   async ensureDefaults() {
-    await prisma.seoSetting.upsert({
+    const existingSetting = await prisma.seoSetting.findUnique({
       where: { id: BigInt(1) },
-      update: {},
-      create: {
-        id: BigInt(1),
-        sitemapConfig: DEFAULT_SITEMAP_CONFIG as any,
-        schemaConfig: DEFAULT_SCHEMA_CONFIG as any,
-      },
+      select: { id: true },
     });
+
+    if (!existingSetting) {
+      await prisma.seoSetting.createMany({
+        data: [
+          {
+            id: BigInt(1),
+            sitemapConfig: DEFAULT_SITEMAP_CONFIG as any,
+            schemaConfig: DEFAULT_SCHEMA_CONFIG as any,
+          },
+        ],
+        skipDuplicates: true,
+      });
+    }
 
     const existingPages = await prisma.seoPage.findMany({ select: { pageKey: true } });
     const existingKeys = new Set(existingPages.map((p) => p.pageKey));
 
-    for (const p of DEFAULT_STATIC_PAGES) {
-      if (!existingKeys.has(p.pageKey)) {
-        const audit = analyzeEntitySeo({
-          title: p.metaTitle,
-          slug: p.path,
-          metaTitle: p.metaTitle,
-          metaDescription: p.metaDescription,
-          focusKeyword: p.focusKeyword,
-          keywords: p.keywords,
-          ogImage: SEO_CONFIG.DEFAULT_OG_IMAGE,
-          canonicalUrl: `${SEO_CONFIG.BASE_URL}${p.path === '/' ? '' : p.path}`,
-          schemaType: p.schemaType,
-        });
-        await prisma.seoPage.upsert({
-          where: { pageKey: p.pageKey },
-          update: {},
-          create: {
-            ...p,
-            ogTitle: p.metaTitle,
-            ogDescription: p.metaDescription,
-            ogImage: SEO_CONFIG.DEFAULT_OG_IMAGE,
-            canonicalUrl: `${SEO_CONFIG.BASE_URL}${p.path === '/' ? '' : p.path}`,
-            seoScore: audit.score,
-          },
-        });
-      }
+    const missingPages = DEFAULT_STATIC_PAGES.filter((p) => !existingKeys.has(p.pageKey)).map((p) => {
+      const audit = analyzeEntitySeo({
+        title: p.metaTitle,
+        slug: p.path,
+        metaTitle: p.metaTitle,
+        metaDescription: p.metaDescription,
+        focusKeyword: p.focusKeyword,
+        keywords: p.keywords,
+        ogImage: SEO_CONFIG.DEFAULT_OG_IMAGE,
+        canonicalUrl: `${SEO_CONFIG.BASE_URL}${p.path === '/' ? '' : p.path}`,
+        schemaType: p.schemaType,
+      });
+      return {
+        ...p,
+        ogTitle: p.metaTitle,
+        ogDescription: p.metaDescription,
+        ogImage: SEO_CONFIG.DEFAULT_OG_IMAGE,
+        canonicalUrl: `${SEO_CONFIG.BASE_URL}${p.path === '/' ? '' : p.path}`,
+        seoScore: audit.score,
+      };
+    });
+
+    if (missingPages.length > 0) {
+      await prisma.seoPage.createMany({
+        data: missingPages,
+        skipDuplicates: true,
+      });
     }
   }
 
