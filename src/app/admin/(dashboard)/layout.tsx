@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  DownOutlined,
   ShoppingOutlined,
   AppstoreOutlined,
   DashboardOutlined,
@@ -29,6 +30,7 @@ import {
   ScheduleOutlined,
 } from '@ant-design/icons';
 import { Button, Layout, Menu, ConfigProvider, Avatar, Dropdown, App, Tag } from 'antd';
+import type { MenuProps } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import 'dayjs/locale/vi';
 import dayjs from 'dayjs';
@@ -48,37 +50,97 @@ interface CurrentAdminUser {
   role: AdminRole;
 }
 
-function SectionLabel({ label, collapsed }: { label: string; collapsed: boolean }) {
+const SIDEBAR_SECTIONS_STORAGE_KEY = 'admin_sidebar_collapsed_sections';
+
+interface MenuSectionItem {
+  key: string;
+  icon: React.ReactNode;
+  label: string;
+}
+
+interface MenuSectionConfig {
+  key: string;
+  label: string;
+  items: MenuSectionItem[];
+}
+
+function isItemActive(itemKey: string, pathname: string): boolean {
+  return pathname === itemKey || (itemKey !== '/admin' && pathname.startsWith(`${itemKey}/`));
+}
+
+function SectionLabel({
+  label,
+  collapsed,
+  sectionCollapsed,
+  hasActiveItem,
+  onToggle,
+}: {
+  label: string;
+  collapsed: boolean;
+  sectionCollapsed: boolean;
+  hasActiveItem: boolean;
+  onToggle: () => void;
+}) {
   if (collapsed) {
     return (
       <div className="mx-auto my-2 w-6 border-t" style={{ borderColor: 'rgba(255,255,255,0.14)' }} />
     );
   }
   return (
-    <div className="flex items-center gap-2 px-5 pt-5 pb-1.5">
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={!sectionCollapsed}
+      title={sectionCollapsed ? `Mở rộng ${label}` : `Thu gọn ${label}`}
+      className="group w-full flex items-center gap-2 px-5 pt-5 pb-1.5 text-left cursor-pointer bg-transparent border-0 outline-none"
+    >
       <span
+        className="transition-colors"
         style={{
           fontSize: 10,
           fontWeight: 700,
           letterSpacing: '0.14em',
-          color: 'rgba(255,255,255,0.5)',
+          color: sectionCollapsed && hasActiveItem ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.52)',
           textTransform: 'uppercase',
           whiteSpace: 'nowrap',
         }}
       >
         {label}
       </span>
+      {sectionCollapsed && hasActiveItem && (
+        <span
+          style={{
+            width: 6,
+            height: 6,
+            borderRadius: '50%',
+            background: '#d9531f',
+            flexShrink: 0,
+          }}
+        />
+      )}
       <div className="flex-1 border-t mt-px" style={{ borderColor: 'rgba(255,255,255,0.12)' }} />
-    </div>
+      <DownOutlined
+        style={{
+          fontSize: 9,
+          color: 'rgba(255,255,255,0.48)',
+          transform: sectionCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
+          transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.15s',
+          flexShrink: 0,
+        }}
+      />
+    </button>
   );
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [currentUser, setCurrentUser] = useState<CurrentAdminUser | null>(null);
   const pathname = usePathname();
   const router = useRouter();
+  const hasLoadedSectionsRef = useRef(false);
+  const prevPathnameRef = useRef(pathname);
 
   useEffect(() => {
     let active = true;
@@ -147,42 +209,128 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const role: AdminRole = currentUser?.role || 'SuperAdmin';
   const isSuperAdmin = true;
 
-  const dashboardItems: any[] = [
-    { key: '/admin', icon: <DashboardOutlined />, label: 'Tổng quan' },
-  ];
+  const menuSections: MenuSectionConfig[] = useMemo(
+    () => [
+      {
+        key: 'dashboard',
+        label: 'Dashboard',
+        items: [
+          { key: '/admin', icon: <DashboardOutlined />, label: 'Tổng quan' },
+        ],
+      },
+      {
+        key: 'content',
+        label: 'Nội dung',
+        items: [
+          { key: '/admin/products', icon: <ShoppingOutlined />, label: 'Sản phẩm' },
+          { key: '/admin/categories', icon: <AppstoreOutlined />, label: 'Danh mục' },
+          { key: '/admin/handbooks', icon: <BookOutlined />, label: 'Cẩm nang chăn nuôi' },
+          { key: '/admin/news', icon: <NotificationOutlined />, label: 'Tin tức' },
+        ],
+      },
+      {
+        key: 'interaction',
+        label: 'Tương tác',
+        items: [
+          { key: '/admin/contact-requests', icon: <MailOutlined />, label: 'Yêu cầu liên hệ' },
+        ],
+      },
+      {
+        key: 'seo',
+        label: 'Phân hệ SEO & AI',
+        items: [
+          { key: '/admin/seo', icon: <LineChartOutlined />, label: 'Tổng quan SEO' },
+          { key: '/admin/seo/pages', icon: <GlobalOutlined />, label: 'SEO Website & Danh mục' },
+          { key: '/admin/seo/articles', icon: <FileSearchOutlined />, label: 'Bài viết chuẩn SEO' },
+          { key: '/admin/seo/auto-articles', icon: <ScheduleOutlined />, label: 'Tự động & Lên lịch bài' },
+          { key: '/admin/seo/ai-assistant', icon: <RobotOutlined />, label: 'AI SEO Studio' },
+          { key: '/admin/seo/technical', icon: <CodeOutlined />, label: 'Sitemap, Robots & Schema' },
+          { key: '/admin/seo/settings', icon: <ApiOutlined />, label: 'Cấu hình AI (Groq/OR)' },
+        ],
+      },
+      {
+        key: 'system',
+        label: 'Hệ thống',
+        items: [
+          { key: '/admin/banners', icon: <PictureOutlined />, label: 'Banner / Slider' },
+          { key: '/admin/media-gallery', icon: <VideoCameraOutlined />, label: 'Video & Hình ảnh' },
+          { key: '/admin/catalogue', icon: <FolderOpenOutlined />, label: 'Catalogue & Tài liệu' },
+          { key: '/admin/menus', icon: <MenuOutlined />, label: 'Quản lý Menu' },
+          { key: '/admin/settings', icon: <SettingOutlined />, label: 'Thông tin chung' },
+          { key: '/admin/about', icon: <InfoCircleOutlined />, label: 'Trang Giới thiệu' },
+          ...(isSuperAdmin ? [{ key: '/admin/users', icon: <TeamOutlined />, label: 'Tài khoản & Phân quyền' }] : []),
+        ],
+      },
+    ],
+    [isSuperAdmin],
+  );
 
-  const contentItems: any[] = [
-    { key: '/admin/products', icon: <ShoppingOutlined />, label: 'Sản phẩm' },
-    { key: '/admin/categories', icon: <AppstoreOutlined />, label: 'Danh mục' },
-    { key: '/admin/handbooks', icon: <BookOutlined />, label: 'Cẩm nang chăn nuôi' },
-    { key: '/admin/news', icon: <NotificationOutlined />, label: 'Tin tức' },
-  ];
+  useEffect(() => {
+    const activeSection = menuSections.find((section) =>
+      section.items.some((item) => isItemActive(item.key, pathname)),
+    );
 
-  const interactionItems: any[] = [
-    { key: '/admin/contact-requests', icon: <MailOutlined />, label: 'Yêu cầu liên hệ' },
-  ];
+    if (!hasLoadedSectionsRef.current) {
+      hasLoadedSectionsRef.current = true;
+      let stored: Record<string, boolean> = {};
+      try {
+        const raw = localStorage.getItem(SIDEBAR_SECTIONS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            stored = parsed;
+          }
+        }
+      } catch {
+        // ignore invalid storage
+      }
+      if (activeSection && stored[activeSection.key]) {
+        stored = { ...stored, [activeSection.key]: false };
+        try {
+          localStorage.setItem(SIDEBAR_SECTIONS_STORAGE_KEY, JSON.stringify(stored));
+        } catch {
+          // ignore
+        }
+      }
+      if (Object.keys(stored).length > 0) {
+        queueMicrotask(() => setCollapsedSections(stored));
+      }
+      prevPathnameRef.current = pathname;
+      return;
+    }
 
-  const seoItems: any[] = [
-    { key: '/admin/seo', icon: <LineChartOutlined />, label: 'Tổng quan SEO' },
-    { key: '/admin/seo/pages', icon: <GlobalOutlined />, label: 'SEO Website & Danh mục' },
-    { key: '/admin/seo/articles', icon: <FileSearchOutlined />, label: 'Bài viết chuẩn SEO' },
-    { key: '/admin/seo/auto-articles', icon: <ScheduleOutlined />, label: 'Tự động & Lên lịch bài' },
-    { key: '/admin/seo/ai-assistant', icon: <RobotOutlined />, label: 'AI SEO Studio' },
-    { key: '/admin/seo/technical', icon: <CodeOutlined />, label: 'Sitemap, Robots & Schema' },
-    { key: '/admin/seo/settings', icon: <ApiOutlined />, label: 'Cấu hình AI (Groq/OR)' },
-  ];
+    if (prevPathnameRef.current !== pathname) {
+      prevPathnameRef.current = pathname;
+      if (activeSection) {
+        queueMicrotask(() => {
+          setCollapsedSections((prev) => {
+            if (!prev[activeSection.key]) return prev;
+            const next = { ...prev, [activeSection.key]: false };
+            try {
+              localStorage.setItem(SIDEBAR_SECTIONS_STORAGE_KEY, JSON.stringify(next));
+            } catch {
+              // ignore
+            }
+            return next;
+          });
+        });
+      }
+    }
+  }, [pathname, menuSections]);
 
-  const systemItems: any[] = [
-    { key: '/admin/banners', icon: <PictureOutlined />, label: 'Banner / Slider' },
-    { key: '/admin/media-gallery', icon: <VideoCameraOutlined />, label: 'Video & Hình ảnh' },
-    { key: '/admin/catalogue', icon: <FolderOpenOutlined />, label: 'Catalogue & Tài liệu' },
-    { key: '/admin/menus', icon: <MenuOutlined />, label: 'Quản lý Menu' },
-    { key: '/admin/settings', icon: <SettingOutlined />, label: 'Thông tin chung' },
-    { key: '/admin/about', icon: <InfoCircleOutlined />, label: 'Trang Giới thiệu' },
-    ...(isSuperAdmin ? [{ key: '/admin/users', icon: <TeamOutlined />, label: 'Tài khoản & Phân quyền' }] : []),
-  ];
+  const toggleSection = (sectionKey: string) => {
+    setCollapsedSections((prev) => {
+      const next = { ...prev, [sectionKey]: !prev[sectionKey] };
+      try {
+        localStorage.setItem(SIDEBAR_SECTIONS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
-  const userMenuItems = [
+  const userMenuItems: MenuProps['items'] = [
     { key: 'logout', label: 'Đăng xuất', icon: <LogoutOutlined />, danger: true },
   ];
 
@@ -430,60 +578,46 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     },
                   }}
                 >
-                      <SectionLabel label="Dashboard" collapsed={collapsed} />
-                      <Menu
-                        mode="inline"
-                        className="admin-sider-menu"
-                        selectedKeys={[pathname]}
-                        items={dashboardItems}
-                        onClick={handleMenuClick}
-                        inlineIndent={12}
-                        style={{ border: 'none', background: 'transparent' }}
-                      />
+                  {menuSections.map((section) => {
+                    const isSectionCollapsed = Boolean(collapsedSections[section.key]);
+                    const isHidden = !collapsed && isSectionCollapsed;
+                    const hasActiveItem = section.items.some((item) => isItemActive(item.key, pathname));
 
-                      <SectionLabel label="Nội dung" collapsed={collapsed} />
-                      <Menu
-                        mode="inline"
-                        className="admin-sider-menu"
-                        selectedKeys={[pathname]}
-                        items={contentItems}
-                        onClick={handleMenuClick}
-                        inlineIndent={12}
-                        style={{ border: 'none', background: 'transparent' }}
-                      />
-
-                      <SectionLabel label="Tương tác" collapsed={collapsed} />
-                      <Menu
-                        mode="inline"
-                        className="admin-sider-menu"
-                        selectedKeys={[pathname]}
-                        items={interactionItems}
-                        onClick={handleMenuClick}
-                        inlineIndent={12}
-                        style={{ border: 'none', background: 'transparent' }}
-                      />
-
-                      <SectionLabel label="Phân hệ SEO & AI" collapsed={collapsed} />
-                      <Menu
-                        mode="inline"
-                        className="admin-sider-menu"
-                        selectedKeys={[pathname]}
-                        items={seoItems}
-                        onClick={handleMenuClick}
-                        inlineIndent={12}
-                        style={{ border: 'none', background: 'transparent' }}
-                      />
-
-                      <SectionLabel label="Hệ thống" collapsed={collapsed} />
-                      <Menu
-                        mode="inline"
-                        className="admin-sider-menu"
-                        selectedKeys={[pathname]}
-                        items={systemItems}
-                        onClick={handleMenuClick}
-                        inlineIndent={12}
-                        style={{ border: 'none', background: 'transparent' }}
-                      />
+                    return (
+                      <div key={section.key}>
+                        <SectionLabel
+                          label={section.label}
+                          collapsed={collapsed}
+                          sectionCollapsed={isSectionCollapsed}
+                          hasActiveItem={hasActiveItem}
+                          onToggle={() => toggleSection(section.key)}
+                        />
+                        <div
+                          aria-hidden={isHidden}
+                          style={{
+                            display: 'grid',
+                            gridTemplateRows: isHidden ? '0fr' : '1fr',
+                            opacity: isHidden ? 0 : 1,
+                            visibility: isHidden ? 'hidden' : 'visible',
+                            transition:
+                              'grid-template-rows 0.22s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.18s ease, visibility 0.22s',
+                          }}
+                        >
+                          <div style={{ overflow: 'hidden' }}>
+                            <Menu
+                              mode="inline"
+                              className="admin-sider-menu"
+                              selectedKeys={[pathname]}
+                              items={section.items as MenuProps['items']}
+                              onClick={handleMenuClick}
+                              inlineIndent={12}
+                              style={{ border: 'none', background: 'transparent' }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </ConfigProvider>
               </div>
 
@@ -590,7 +724,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     {role}
                   </Tag>
                   <Dropdown
-                    menu={{ items: userMenuItems as any, onClick: handleMenuClick }}
+                    menu={{ items: userMenuItems, onClick: handleMenuClick }}
                     placement="bottomRight"
                     arrow={false}
                   >
