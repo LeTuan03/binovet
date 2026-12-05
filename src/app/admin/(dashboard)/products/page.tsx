@@ -20,6 +20,25 @@ import { adminFetch } from '@/lib/api';
 import { Product, ProductSummary, Category } from '@/types';
 import { useAdminLoading } from '@/lib/AdminLoadingContext';
 
+const PRODUCT_SORT_OPTIONS = [
+  {
+    label: 'Sắp xếp theo thời gian',
+    options: [
+      { label: 'Mới nhất', value: 'created_desc' },
+      { label: 'Cũ nhất', value: 'created_asc' },
+      { label: 'Cập nhật gần nhất', value: 'updated_desc' },
+      { label: 'Cập nhật lâu nhất', value: 'updated_asc' },
+    ],
+  },
+  {
+    label: 'Sắp xếp theo tên',
+    options: [
+      { label: 'Tên A - Z', value: 'name_asc' },
+      { label: 'Tên Z - A', value: 'name_desc' },
+    ],
+  },
+];
+
 function ProductManagementContent() {
   const { modal, message } = App.useApp();
   const { setLoading: setGlobalLoading } = useAdminLoading();
@@ -30,7 +49,7 @@ function ProductManagementContent() {
   const page = parseInt(searchParams.get('page') || '1');
   const catFilter = searchParams.get('cat') || '';
   const featuredFilter = searchParams.get('featured') || '';
-  const sortFilter = searchParams.get('sort') || '';
+  const sortFilter = searchParams.get('sort') || 'created_desc';
 
   const [data, setData] = useState<ProductSummary[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -75,24 +94,22 @@ function ProductManagementContent() {
       return matchesQuery && matchesCat && matchesFeatured;
     });
 
-    if (!sortFilter) return filtered;
-
     const getTime = (item: ProductSummary, field: 'createdAt' | 'updatedAt') =>
       item[field] ? new Date(item[field]!).getTime() : 0;
 
     return [...filtered].sort((a, b) => {
       switch (sortFilter) {
-        case 'newest':
+        case 'created_desc':
           return (getTime(b, 'createdAt') - getTime(a, 'createdAt')) || (Number(b.id) - Number(a.id));
-        case 'oldest':
+        case 'created_asc':
           return (getTime(a, 'createdAt') - getTime(b, 'createdAt')) || (Number(a.id) - Number(b.id));
-        case 'updated-newest':
+        case 'updated_desc':
           return (getTime(b, 'updatedAt') - getTime(a, 'updatedAt')) || (Number(b.id) - Number(a.id));
-        case 'updated-oldest':
+        case 'updated_asc':
           return (getTime(a, 'updatedAt') - getTime(b, 'updatedAt')) || (Number(a.id) - Number(b.id));
-        case 'name-asc':
+        case 'name_asc':
           return a.name.localeCompare(b.name, 'vi');
-        case 'name-desc':
+        case 'name_desc':
           return b.name.localeCompare(a.name, 'vi');
         default:
           return 0;
@@ -338,21 +355,14 @@ function ProductManagementContent() {
                 { label: 'Thường', value: 'no' },
               ],
             },
-            {
-              key: 'sort',
-              placeholder: 'Sắp xếp theo thời gian và tên',
-              value: sortFilter || undefined,
-              options: [
-                { label: 'Mới nhất', value: 'newest' },
-                { label: 'Cũ nhất', value: 'oldest' },
-                { label: 'Cập nhật gần nhất', value: 'updated-newest' },
-                { label: 'Cập nhật lâu nhất', value: 'updated-oldest' },
-                { label: 'Tên A - Z', value: 'name-asc' },
-                { label: 'Tên Z - A', value: 'name-desc' },
-              ],
-              width: 235,
-            },
           ]}
+          sort={{
+            placeholder: 'Sắp xếp',
+            value: sortFilter,
+            defaultValue: 'created_desc',
+            width: 220,
+            options: PRODUCT_SORT_OPTIONS,
+          }}
           onChange={(patch) => updateUrl(patch)}
           search={{ defaultValue: query }}
           primaryAction={{

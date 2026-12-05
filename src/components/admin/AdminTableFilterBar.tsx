@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Button, Input, Select } from 'antd';
-import { FilterOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { FilterOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, SortAscendingOutlined } from '@ant-design/icons';
 
 export interface AdminTableFilterConfig {
   key: string;
@@ -12,8 +12,28 @@ export interface AdminTableFilterConfig {
   width?: number;
 }
 
+export interface AdminTableSortOption {
+  label: string;
+  value: string;
+}
+
+export interface AdminTableSortGroup {
+  label: string;
+  options: AdminTableSortOption[];
+}
+
+export interface AdminTableSortConfig {
+  key?: string;
+  placeholder?: string;
+  value?: string;
+  defaultValue?: string;
+  width?: number;
+  options: (AdminTableSortOption | AdminTableSortGroup)[];
+}
+
 interface AdminTableFilterBarProps {
   filters?: AdminTableFilterConfig[];
+  sort?: AdminTableSortConfig;
   onChange?: (patch: Record<string, string | undefined>) => void;
   search?: {
     placeholder?: string;
@@ -27,12 +47,21 @@ interface AdminTableFilterBarProps {
   className?: string;
 }
 
-export default function AdminTableFilterBar({ filters = [], onChange, search, primaryAction, className }: AdminTableFilterBarProps) {
+export default function AdminTableFilterBar({ filters = [], sort, onChange, search, primaryAction, className }: AdminTableFilterBarProps) {
   // Giá trị nháp — chỉ đẩy lên URL khi bấm Tìm kiếm / Enter hoặc Đặt lại
   const [draft, setDraft] = useState<Record<string, string | undefined>>(
     () => Object.fromEntries(filters.map((f) => [f.key, f.value]))
   );
   const [keyword, setKeyword] = useState(search?.defaultValue || '');
+
+  const sortKey = sort?.key || 'sort';
+  const currentSort = sort ? (sort.value || sort.defaultValue || undefined) : undefined;
+
+  const handleSortChange = (value: string | undefined) => {
+    onChange?.({
+      [sortKey]: value && value !== sort?.defaultValue ? value : undefined,
+    });
+  };
 
   const applyAll = () => {
     const patch: Record<string, string | undefined> = { ...draft };
@@ -45,6 +74,7 @@ export default function AdminTableFilterBar({ filters = [], onChange, search, pr
     setKeyword('');
     const patch: Record<string, string | undefined> = Object.fromEntries(filters.map((f) => [f.key, undefined]));
     if (search) patch.q = undefined;
+    if (sort) patch[sortKey] = undefined;
     onChange?.(patch);
   };
 
@@ -66,6 +96,17 @@ export default function AdminTableFilterBar({ filters = [], onChange, search, pr
           style={{ width: f.width ?? 170 }}
         />
       ))}
+      {sort && (
+        <Select
+          prefix={<SortAscendingOutlined className="text-gray-400 mr-1" />}
+          allowClear={!sort.defaultValue}
+          placeholder={sort.placeholder || 'Sắp xếp'}
+          value={currentSort}
+          onChange={handleSortChange}
+          options={sort.options}
+          style={{ width: sort.width ?? 220 }}
+        />
+      )}
       {search && (
         <Input
           allowClear
