@@ -10,6 +10,7 @@ import {
   EyeOutlined
 } from '@ant-design/icons';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
+import dayjs from 'dayjs';
 
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import AdminTableFilterBar from '@/components/admin/AdminTableFilterBar';
@@ -29,6 +30,7 @@ function ProductManagementContent() {
   const page = parseInt(searchParams.get('page') || '1');
   const catFilter = searchParams.get('cat') || '';
   const featuredFilter = searchParams.get('featured') || '';
+  const sortFilter = searchParams.get('sort') || '';
 
   const [data, setData] = useState<ProductSummary[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -61,9 +63,9 @@ function ProductManagementContent() {
     fetchData();
   }, [fetchData]);
 
-  // Derived filtered data
+  // Derived filtered & sorted data
   const filteredData = useMemo(() => {
-    return data.filter(item => {
+    const filtered = data.filter(item => {
       const cat = categories.find(c => c.id === item.categoryId);
       const matchesQuery =
         item.name.toLowerCase().includes(query.toLowerCase()) ||
@@ -72,7 +74,31 @@ function ProductManagementContent() {
       const matchesFeatured = !featuredFilter || (featuredFilter === 'yes' ? !!item.featured : !item.featured);
       return matchesQuery && matchesCat && matchesFeatured;
     });
-  }, [data, categories, query, catFilter, featuredFilter]);
+
+    if (!sortFilter) return filtered;
+
+    const getTime = (item: ProductSummary, field: 'createdAt' | 'updatedAt') =>
+      item[field] ? new Date(item[field]!).getTime() : 0;
+
+    return [...filtered].sort((a, b) => {
+      switch (sortFilter) {
+        case 'newest':
+          return (getTime(b, 'createdAt') - getTime(a, 'createdAt')) || (Number(b.id) - Number(a.id));
+        case 'oldest':
+          return (getTime(a, 'createdAt') - getTime(b, 'createdAt')) || (Number(a.id) - Number(b.id));
+        case 'updated-newest':
+          return (getTime(b, 'updatedAt') - getTime(a, 'updatedAt')) || (Number(b.id) - Number(a.id));
+        case 'updated-oldest':
+          return (getTime(a, 'updatedAt') - getTime(b, 'updatedAt')) || (Number(a.id) - Number(b.id));
+        case 'name-asc':
+          return a.name.localeCompare(b.name, 'vi');
+        case 'name-desc':
+          return b.name.localeCompare(a.name, 'vi');
+        default:
+          return 0;
+      }
+    });
+  }, [data, categories, query, catFilter, featuredFilter, sortFilter]);
 
   const updateUrl = (params: Record<string, string | number | undefined>) => {
     const newSearchParams = new URLSearchParams(searchParams.toString());
@@ -220,6 +246,28 @@ function ProductManagementContent() {
         return <Tag className="font-semibold px-3 py-1 rounded-lg uppercase text-[10px] border-none bg-emerald-50 text-emerald-700 m-0 tracking-wide shadow-sm">{cat?.name.split(',')[0] || 'Khác'}</Tag>;
       },
     },
+    {
+      title: 'Ngày tạo',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      width: 155,
+      render: (date?: string | Date) => (
+        <span className="text-xs">
+          {date ? dayjs(date).format('DD/MM/YYYY - HH:mm') : '—'}
+        </span>
+      ),
+    },
+    {
+      title: 'Ngày cập nhật',
+      dataIndex: 'updatedAt',
+      key: 'updatedAt',
+      width: 155,
+      render: (date?: string | Date) => (
+        <span className="text-xs">
+          {date ? dayjs(date).format('DD/MM/YYYY - HH:mm') : '—'}
+        </span>
+      ),
+    },
 
     {
       title: 'Thao tác',
@@ -289,6 +337,20 @@ function ProductManagementContent() {
                 { label: 'Nổi bật', value: 'yes' },
                 { label: 'Thường', value: 'no' },
               ],
+            },
+            {
+              key: 'sort',
+              placeholder: 'Sắp xếp theo thời gian và tên',
+              value: sortFilter || undefined,
+              options: [
+                { label: 'Mới nhất', value: 'newest' },
+                { label: 'Cũ nhất', value: 'oldest' },
+                { label: 'Cập nhật gần nhất', value: 'updated-newest' },
+                { label: 'Cập nhật lâu nhất', value: 'updated-oldest' },
+                { label: 'Tên A - Z', value: 'name-asc' },
+                { label: 'Tên Z - A', value: 'name-desc' },
+              ],
+              width: 235,
             },
           ]}
           onChange={(patch) => updateUrl(patch)}

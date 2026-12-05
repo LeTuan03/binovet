@@ -17,6 +17,8 @@ export interface Product {
   descriptionEn?: string | null;
   specifications: any; // Prisma returns JsonValue, frontend expects array
   specificationsEn?: any; // English override; falls back to `specifications` when empty
+  createdAt?: string | Date;
+  updatedAt?: string | Date;
 }
 
 export interface Category {
